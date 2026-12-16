@@ -11,6 +11,13 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 - Puedes cambiar el **texto, el color y el tamaño** de cualquier aviso, ocultarlo o añadir los tuyos, todo desde el juego.
 - **Secuencias**: si una habilidad encadena golpes, el aviso lo dice (`► Leaping One Two Paw: DERECHA → IZQUIERDA → DERECHA`, `Daño a toda la sala ×7`, `Línea → luego empuje`).
 - **Siguiente mecánica**: en unos 156 combates con línea de tiempo (extremes, savages, ultimates, alliance raids, criterion…) avisa de lo que hará el boss después: `Siguiente: Cruz · en 8 s`. Si el boss va a elegir entre varias opciones, las muestra: `Siguiente: ► Half Full: ¿DERECHA o IZQUIERDA?`.
+- **A quién apunta**: si el ataque va contra un jugador, el aviso lo dice: `Tankbuster · ¡SOBRE TI!` o `Juntarse · sobre Fulano`.
+- **Marcadores sobre la cabeza y tethers** con nombre (`Juntarse`, `Separarse`, `Tankbuster`, `Orden 2`, `Tether: estíralo`…), sacados de BossMod: unos 2.100 marcadores y 900 tethers de cientos de combates.
+- **Según tu rol**: los tankbusters pueden salir grandes si eres tanque y pequeños si no, o solo si eres tanque.
+- **Debuffs de bosses sobre ti** (Doom, vulnerabilidades…), con el tiempo que les queda.
+- **Línea de tiempo aprendida**: en los combates sin línea de tiempo de BossMod (mazmorras, trials normales…), el plugin apunta lo que hace el boss y, desde el segundo intento, avisa de lo siguiente.
+- **Desactivar por combate**: pestaña *Combates* o `/avisos combate` para apagar los avisos de un combate que ya te sabes.
+- Los nombres de las mecánicas con elección salen como en el juego.
 - Opcional: mensaje del juego en el centro, chat o voz.
 
 ## Instalarlo (jugadores)
@@ -33,6 +40,7 @@ Las actualizaciones llegan solas desde Dalamud, como cualquier otro plugin.
 |---|---|
 | `/avisos` | Abre la ventana de ajustes |
 | `/avisos prueba` | Activa o desactiva el **modo prueba**: el marco se ve siempre (con un aviso de ejemplo) para colocarlo y probar colores. Fuera de este modo, el marco solo aparece cuando hay un aviso |
+| `/avisos combate` | Activa o desactiva los avisos del combate en el que estás |
 | `/avisos fijar` | Fija o desbloquea el marco de avisos. Fijado no recibe clics y se ve según *Cuándo se ve el marco fijado* (por defecto, solo en combate) |
 
 La ventana tiene tres pestañas:
@@ -57,6 +65,8 @@ Todo lo hace GitHub; no hace falta instalar nada en tu ordenador.
 
 Cada vez que subes cambios, el workflow **Compilar** comprueba que el plugin compila; si algo falla lo verás en la pestaña **Actions** con una ✗ roja.
 
+**Actualización automática:** cada lunes, GitHub descarga la última versión de BossMod, regenera la base de datos y, **solo si ha cambiado algo**, publica sola una versión nueva (subiendo el último número, por ejemplo 1.3.0 → 1.3.1). No tienes que hacer nada. GitHub desactiva las tareas programadas de los repositorios sin actividad durante 60 días; si pasa, se reactiva en *Actions → Publicar versión → Enable workflow*.
+
 **Cuándo publicar una versión nueva:**
 - **Tras un parche del juego que cambie la API de Dalamud** (normalmente en las expansiones y algunos parches .x): Dalamud desactivará el plugin hasta que se publique una versión compilada con la API nueva. Si `Dalamud.NET.Sdk` cambia de versión, actualiza el número en `AvisosBoss/AvisosBoss.csproj` (primera línea) y publica.
 - **Cuando salgan combates nuevos** en BossMod: publica una versión para que entren en la base de datos.
@@ -65,7 +75,7 @@ El repositorio tiene que ser **público** para que Dalamud pueda descargar el pl
 
 ## Cómo funciona
 
-`tools/build_db.py`, `tools/build_variants.py` y `tools/build_timelines.py` leen el código de BossMod Reborn (los enums `AID` de cada combate, sus comentarios y las líneas de tiempo de los archivos `*States.cs`) y generan `AvisosBoss/Data/*.json`, que van dentro del plugin. En el juego, el plugin mira cada frame qué castean los enemigos cercanos y busca la habilidad en esa base de datos. Si activas *Describir también las habilidades que no están en la base de datos*, para el resto deduce la forma a partir de los datos del propio juego.
+`tools/build_db.py`, `tools/build_variants.py`, `tools/build_timelines.py` y `tools/build_extras.py` leen el código de BossMod Reborn (los enums `AID` de cada combate, sus comentarios y las líneas de tiempo de los archivos `*States.cs`) y generan `AvisosBoss/Data/*.json`, que van dentro del plugin. En el juego, el plugin mira cada frame qué castean los enemigos cercanos y busca la habilidad en esa base de datos. Si activas *Describir también las habilidades que no están en la base de datos*, para el resto deduce la forma a partir de los datos del propio juego.
 
 Limitación: las elecciones que no se ven en la habilidad que se castea (marcadores sobre la cabeza, tethers, cambios del suelo…) no se detectan.
 

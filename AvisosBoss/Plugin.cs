@@ -19,6 +19,8 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IToastGui ToastGui { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+    [PluginService] internal static IGameInteropProvider GameInterop { get; private set; } = null!;
+    [PluginService] internal static IPartyList PartyList { get; private set; } = null!;
 
     private const string CommandName = "/avisos";
 
@@ -40,6 +42,7 @@ public sealed class Plugin : IDalamudPlugin
         foreach (var (id, _, _) in Configuration.CategoryDefaults) Configuration.Category(id);
 
         Database.Load();
+        Extras.Load();
         Overrides = new Overrides(PluginInterface.ConfigDirectory.FullName);
         Watcher = new CastWatcher(this);
 
@@ -50,7 +53,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Abre los ajustes. '/avisos prueba': activa o desactiva el modo prueba (ver y colocar el marco). '/avisos fijar': fija o desbloquea el marco.",
+            HelpMessage = "Abre los ajustes. '/avisos prueba': modo prueba (ver y colocar el marco). '/avisos fijar': fija o desbloquea el marco. '/avisos combate': activa o desactiva los avisos del combate actual.",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
@@ -79,6 +82,17 @@ public sealed class Plugin : IDalamudPlugin
                 TestMode = !TestMode;
                 if (TestMode) Watcher.Test(0);
                 ChatGui.Print(TestMode ? "[Avisos] Modo prueba activado: arrastra el marco donde quieras. Escribe /avisos prueba para terminar." : "[Avisos] Modo prueba desactivado: el marco solo saldrá cuando haya avisos.");
+                break;
+            case "combate":
+                var enc = Watcher.CurrentEncounter;
+                if (enc == null)
+                {
+                    ChatGui.Print("[Avisos] Todavía no sé en qué combate estás: espera a que el boss lance algo.");
+                    break;
+                }
+                if (Configuration.DisabledEncounters.Remove(enc)) ChatGui.Print($"[Avisos] Avisos activados en {enc}.");
+                else { Configuration.DisabledEncounters.Add(enc); ChatGui.Print($"[Avisos] Avisos desactivados en {enc}."); }
+                Configuration.Save();
                 break;
             case "fijar":
                 Configuration.OverlayLocked = !Configuration.OverlayLocked;

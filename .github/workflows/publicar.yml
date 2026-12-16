@@ -5,6 +5,9 @@
 name: Publicar versión
 
 on:
+  # Cada lunes a las 05:17 (UTC): actualiza la base de datos con BossMod y publica solo si ha cambiado algo
+  schedule:
+    - cron: "17 5 * * 1"
   workflow_dispatch:
     inputs:
       plugin:
@@ -14,7 +17,7 @@ on:
         default: AvisosBoss
       version:
         description: "Versión (por ejemplo 1.0.1). Tiene que ser mayor que la anterior de ese plugin."
-        required: true
+        required: false
       actualizar_datos:
         description: "Solo Avisos de Boss: actualizar la base de datos de habilidades con la última versión de BossMod"
         type: boolean
@@ -27,24 +30,43 @@ jobs:
   release:
     runs-on: windows-latest
     env:
-      PLUGIN: ${{ inputs.plugin }}
-      VERSION: ${{ inputs.version }}
-      # Avisos de Boss conserva sus etiquetas de siempre (v1.2.0); los demás llevan su nombre delante
-      TAG: ${{ inputs.plugin == 'AvisosBoss' && format('v{0}', inputs.version) || format('{0}-v{1}', inputs.plugin, inputs.version) }}
+      PLUGIN: ${{ inputs.plugin || 'AvisosBoss' }}
+      AUTO: ${{ github.event_name == 'schedule' }}
+      UPDATE_DATA: ${{ github.event_name == 'schedule' || inputs.actualizar_datos }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Decidir versión
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.version }}"
+          if (-not $version) {
+            # Automático: la versión publicada de este plugin + 1 en el último número
+            $current = "0.0.0"
+            if (Test-Path pluginmaster.json) {
+              foreach ($e in @(Get-Content pluginmaster.json -Raw | ConvertFrom-Json)) {
+                if ($e.InternalName -eq $env:PLUGIN) { $current = ($e.AssemblyVersion -split '\.')[0..2] -join '.' }
+              }
+            }
+            $p = $current -split '\.'
+            $version = "$($p[0]).$($p[1]).$([int]$p[2] + 1)"
+          }
+          $tag = if ($env:PLUGIN -eq "AvisosBoss") { "v$version" } else { "$($env:PLUGIN)-v$version" }
+          "VERSION=$version" | Out-File -Append $env:GITHUB_ENV
+          "TAG=$tag" | Out-File -Append $env:GITHUB_ENV
+          Write-Host "Versión: $version ($tag)"
 
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
 
       - uses: actions/setup-python@v5
-        if: ${{ inputs.plugin == 'AvisosBoss' && inputs.actualizar_datos }}
+        if: ${{ env.PLUGIN == 'AvisosBoss' && env.UPDATE_DATA == 'true' }}
         with:
           python-version: "3.12"
 
       - name: Actualizar datos desde BossMod Reborn
-        if: ${{ inputs.plugin == 'AvisosBoss' && inputs.actualizar_datos }}
+        if: ${{ env.PLUGIN == 'AvisosBoss' && env.UPDATE_DATA == 'true' }}
         continue-on-error: true
         shell: pwsh
         run: |
@@ -53,17 +75,34 @@ jobs:
           python -I tools/build_db.py "$env:RUNNER_TEMP\bmr" "$env:RUNNER_TEMP\bm" AvisosBoss/Data/boss_db.json
           python -I tools/build_variants.py "$env:RUNNER_TEMP\bmr\BossMod\Modules" AvisosBoss/Data/variants.json
           python -I tools/build_timelines.py AvisosBoss/Data/timelines.json "$env:RUNNER_TEMP\bm" "$env:RUNNER_TEMP\bmr"
+          python -I tools/build_extras.py AvisosBoss/Data/extras.json "$env:RUNNER_TEMP\bmr" "$env:RUNNER_TEMP\bm"
+
+      - name: ¿Han cambiado los datos?
+        if: ${{ env.AUTO == 'true' }}
+        shell: pwsh
+        run: |
+          git diff --quiet -- AvisosBoss/Data
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "La base de datos no ha cambiado: no hace falta publicar."
+            "SKIP=true" | Out-File -Append $env:GITHUB_ENV
+          } else {
+            Write-Host "Hay datos nuevos: se publica la versión $env:VERSION."
+          }
+          exit 0
 
       - name: Descargar Dalamud
+        if: ${{ env.SKIP != 'true' }}
         shell: pwsh
         run: |
           Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile dalamud.zip
           Expand-Archive -Force dalamud.zip "$env:AppData\XIVLauncher\addon\Hooks\dev"
 
       - name: Compilar
+        if: ${{ env.SKIP != 'true' }}
         run: dotnet build ${{ env.PLUGIN }}/${{ env.PLUGIN }}.csproj -c Release -p:Version=${{ env.VERSION }}.0 -p:RepoUrl=https://github.com/${{ github.repository }}
 
       - name: Preparar latest.zip y pluginmaster.json
+        if: ${{ env.SKIP != 'true' }}
         shell: pwsh
         run: |
           $plugin = $env:PLUGIN
@@ -106,17 +145,19 @@ jobs:
           Get-Content pluginmaster.json
 
       - name: Crear release en GitHub
+        if: ${{ env.SKIP != 'true' }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
-          name: ${{ inputs.plugin }} ${{ inputs.version }}
+          name: ${{ env.PLUGIN }} ${{ env.VERSION }}
           files: dist/latest.zip
-          make_latest: ${{ inputs.plugin == 'AvisosBoss' }}
+          make_latest: ${{ env.PLUGIN == 'AvisosBoss' }}
           body: |
-            ${{ inputs.plugin }} ${{ inputs.version }}. Se instala y actualiza solo desde Dalamud con el repositorio:
+            ${{ env.PLUGIN }} ${{ env.VERSION }}${{ env.AUTO == 'true' && ' (actualización automática de datos)' || '' }}. Se instala y actualiza solo desde Dalamud con el repositorio:
             https://raw.githubusercontent.com/${{ github.repository }}/main/pluginmaster.json
 
       - name: Guardar pluginmaster.json y datos actualizados
+        if: ${{ env.SKIP != 'true' }}
         shell: pwsh
         run: |
           git config user.name "github-actions[bot]"

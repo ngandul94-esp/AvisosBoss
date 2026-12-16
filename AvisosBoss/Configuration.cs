@@ -15,6 +15,14 @@ public enum LockedVisibility
     Always = 4,            // siempre
 }
 
+/// <summary>Cómo se muestran los tankbusters según tu rol.</summary>
+public enum TankbusterMode
+{
+    Everyone = 0,     // igual para todos
+    BigForTanks = 1,  // grandes si eres tanque, pequeños si no
+    OnlyTanks = 2,    // solo si eres tanque
+}
+
 [Serializable]
 public class CategoryStyle
 {
@@ -31,6 +39,15 @@ public class Configuration : IPluginConfiguration
     public bool OnlyInDuty { get; set; } = true;
     public float MinCastTime { get; set; } = 2.0f;      // no avisar de casteos más cortos (no da tiempo a reaccionar)
     public bool UseGameDataFallback { get; set; } = false; // describir habilidades que no están en la base de datos
+
+    // A quién apunta, marcadores, tethers, rol
+    public bool ShowCastTarget { get; set; } = true;       // "¡SOBRE TI!" / "sobre Fulano"
+    public TankbusterMode TankbusterMode { get; set; } = TankbusterMode.BigForTanks;
+    public bool MarkersForParty { get; set; } = false;     // marcadores y tethers también sobre otros del grupo
+    public bool ShowUnknownMarkers { get; set; } = false;  // marcadores sin nombre conocido ("Marcador 123")
+    public float MarkerSeconds { get; set; } = 5f;         // cuánto se ve un aviso de marcador
+    public bool UseLearnedTimelines { get; set; } = true;  // "Siguiente" con lo aprendido en combates sin línea de tiempo
+    public HashSet<string> DisabledEncounters { get; set; } = new();
 
     // Overlay
     public bool ShowOverlay { get; set; } = true;
@@ -100,6 +117,9 @@ public class Configuration : IPluginConfiguration
         ("aoe", "Zonas de daño (conos, líneas, círculos, donuts...)", new(1f, 1f, 1f, 1f)),
         ("auto", "Deducidos de los datos del juego", new(0.8f, 0.8f, 0.8f, 1f)),
         ("custom", "Mis avisos (habilidades añadidas por mí)", new(0.6f, 1f, 0.6f, 1f)),
+        ("marker", "Marcadores sobre la cabeza (stack, spread...)", new(1f, 0.5f, 0.85f, 1f)),
+        ("tether", "Tethers (uniones)", new(0.55f, 1f, 0.85f, 1f)),
+        ("debuff", "Debuffs de bosses sobre ti (Doom...)", new(1f, 0.35f, 0.55f, 1f)),
         ("next", "Siguiente mecánica (según la línea de tiempo del combate)", new(0.65f, 0.8f, 1f, 1f)),
     ];
 

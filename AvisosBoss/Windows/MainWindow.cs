@@ -44,6 +44,7 @@ public sealed class MainWindow : Window
         if (!tabs) return;
         using (var tab = ImRaii.TabItem("Ajustes")) if (tab) DrawSettings();
         using (var tab = ImRaii.TabItem("Avisos")) if (tab) DrawBrowser();
+        using (var tab = ImRaii.TabItem("Combates")) if (tab) DrawEncounters();
         using (var tab = ImRaii.TabItem("Registro")) if (tab) DrawLog();
     }
 
@@ -63,6 +64,24 @@ public sealed class MainWindow : Window
         if (ImGui.SliderFloat("Casteo mínimo para avisar", ref min, 0f, 6f, "%.1f s")) { cfg.MinCastTime = min; changed = true; }
         Tooltip("Los casteos más cortos suelen ser el golpe final de algo ya avisado. Tus avisos propios salen siempre.");
         changed |= Check("Describir también las habilidades que no están en la base de datos (a partir de los datos del juego)", cfg.UseGameDataFallback, v => cfg.UseGameDataFallback = v);
+
+        Header("A quién apunta y según tu rol");
+        changed |= Check("Decir a quién apunta el ataque («¡SOBRE TI!» o el nombre del jugador)", cfg.ShowCastTarget, v => cfg.ShowCastTarget = v);
+        ImGui.TextUnformatted("Tankbusters:");
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Igual para todos", cfg.TankbusterMode == TankbusterMode.Everyone)) { cfg.TankbusterMode = TankbusterMode.Everyone; changed = true; }
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Grandes si soy tanque, pequeños si no", cfg.TankbusterMode == TankbusterMode.BigForTanks)) { cfg.TankbusterMode = TankbusterMode.BigForTanks; changed = true; }
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Solo si soy tanque", cfg.TankbusterMode == TankbusterMode.OnlyTanks)) { cfg.TankbusterMode = TankbusterMode.OnlyTanks; changed = true; }
+
+        Header("Marcadores sobre la cabeza y tethers");
+        if (plugin.Watcher.Events.HookError != null)
+            ImGui.TextColored(ErrorColor, "En esta versión del juego no se pueden leer los marcadores (habrá que actualizar el plugin). Los tethers sí funcionan.");
+        changed |= Check("Avisar también de los que caen sobre otros de mi grupo (si no, solo los míos)", cfg.MarkersForParty, v => cfg.MarkersForParty = v);
+        changed |= Check("Avisar también de marcadores y tethers sin nombre conocido («Marcador 123»)", cfg.ShowUnknownMarkers, v => cfg.ShowUnknownMarkers = v);
+        var ms = cfg.MarkerSeconds;
+        if (ImGui.SliderFloat("Segundos que se ve un aviso de marcador", ref ms, 2f, 15f, "%.0f s")) { cfg.MarkerSeconds = ms; changed = true; }
 
         Header("Qué avisar y en qué color");
         foreach (var (id, label, _) in Configuration.CategoryDefaults)
@@ -147,6 +166,13 @@ public sealed class MainWindow : Window
         ImGui.TextWrapped($"En los {plugin.Watcher.Timelines.Count} combates con línea de tiempo (extremes, savages, ultimates, alliance raids...) avisa de lo que hará el boss después. Actívalo o cámbiale el color en «Qué avisar».");
         var nextMax = cfg.NextMaxSeconds;
         if (ImGui.SliderFloat("Avisar si falta como mucho", ref nextMax, 5f, 90f, "%.0f s")) { cfg.NextMaxSeconds = nextMax; changed = true; }
+        changed |= Check("En combates sin línea de tiempo, aprenderla de mis intentos (a partir del segundo intento)", cfg.UseLearnedTimelines, v => cfg.UseLearnedTimelines = v);
+        ImGui.TextDisabled($"Zonas aprendidas: {plugin.Watcher.Learned.Count}.");
+        if (plugin.Watcher.Learned.HasZone(CastWatcher.ZoneKey))
+        {
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Olvidar la de esta zona")) plugin.Watcher.Learned.Forget(CastWatcher.ZoneKey);
+        }
         var nextScale = cfg.NextScale;
         if (ImGui.SliderFloat("Tamaño de la línea «Siguiente»", ref nextScale, 0.3f, 1.5f, "%.1fx")) { cfg.NextScale = nextScale; changed = true; }
 
@@ -278,6 +304,58 @@ public sealed class MainWindow : Window
                 if (results.Count < MaxRows) results.Add(row);
             }
         }
+    }
+
+    // ================= Combates =================
+
+    private string encounterSearch = "";
+
+    private void DrawEncounters()
+    {
+        var cfg = plugin.Configuration;
+        var current = plugin.Watcher.CurrentEncounter;
+        ImGui.TextWrapped("Desactiva los avisos de los combates que ya te sabes. Tus avisos propios (los que has escrito tú) siguen saliendo.");
+        ImGui.Spacing();
+        if (current != null)
+        {
+            var on = !cfg.DisabledEncounters.Contains(current);
+            ImGui.TextColored(new Vector4(1f, 0.8f, 0.4f, 1f), $"Combate actual: {current}");
+            ImGui.SameLine();
+            if (ImGui.Button(on ? "Desactivar avisos aquí" : "Activar avisos aquí"))
+            {
+                if (on) cfg.DisabledEncounters.Add(current); else cfg.DisabledEncounters.Remove(current);
+                cfg.Save();
+            }
+        }
+        else
+        {
+            ImGui.TextDisabled("Combate actual: se sabrá en cuanto el boss lance su primera habilidad conocida. También puedes usar /avisos combate.");
+        }
+
+        ImGui.Spacing();
+        ImGui.SetNextItemWidth(300);
+        ImGui.InputTextWithHint("##encsearch", "Buscar combate (p. ej. Kamlanaut, Savage, M3S...)", ref encounterSearch, 80);
+        ImGui.SameLine();
+        ImGui.TextDisabled($"{cfg.DisabledEncounters.Count} desactivados");
+
+        using var child = ImRaii.Child("encs", Vector2.Zero, true);
+        if (!child) return;
+        var needle = encounterSearch.Trim();
+        var shown = 0;
+        foreach (var enc in Database.Encounters)
+        {
+            var disabled = cfg.DisabledEncounters.Contains(enc);
+            if (needle.Length == 0 && !disabled && enc != current) continue; // sin búsqueda: solo los desactivados y el actual
+            if (needle.Length > 0 && !enc.Contains(needle, StringComparison.OrdinalIgnoreCase)) continue;
+            if (++shown > 300) { ImGui.TextDisabled("… afina la búsqueda"); break; }
+            var on = !disabled;
+            if (ImGui.Checkbox(enc, ref on))
+            {
+                if (on) cfg.DisabledEncounters.Remove(enc); else cfg.DisabledEncounters.Add(enc);
+                cfg.Save();
+            }
+        }
+        if (shown == 0) ImGui.TextDisabled(needle.Length == 0 ? "Ningún combate desactivado. Escribe arriba para buscar." : "No hay resultados.");
     }
 
     // ================= Registro =================

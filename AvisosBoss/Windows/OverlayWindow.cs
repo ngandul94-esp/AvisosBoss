@@ -29,6 +29,8 @@ public sealed class OverlayWindow : Window
         public string ActionName = "";
         public float Remaining;
         public float Fraction;
+        public bool OnMe;
+        public readonly List<string> Others = new();
     }
 
     private readonly Plugin plugin;
@@ -100,6 +102,18 @@ public sealed class OverlayWindow : Window
             var text = l.Label != null ? $"► {l.Label}: {string.Join(" / ", l.Values)}" : l.Text;
             ImGui.SetWindowFontScale(cfg.OverlayScale * l.Scale);
             ImGui.TextColored(l.Color, text);
+            // A quién apunta: "¡SOBRE TI!" en rojo, o el nombre de quien lo recibe
+            if (l.OnMe)
+            {
+                ImGui.SameLine();
+                ImGui.TextColored(new Vector4(1f, 0.3f, 0.3f, 1f), "· " + CastWatcher.OnYou);
+            }
+            else if (l.Others.Count > 0)
+            {
+                ImGui.SameLine();
+                var who = l.Others.Count <= 2 ? string.Join(", ", l.Others) : $"{l.Others[0]} y {l.Others.Count - 1} más";
+                ImGui.TextColored(new Vector4(0.85f, 0.85f, 0.85f, 1f), "· " + who);
+            }
 
             if (cfg.ShowCastBar)
             {
@@ -159,6 +173,8 @@ public sealed class OverlayWindow : Window
             }
 
             if (info.Label != null && !line.Values.Contains(info.Text)) line.Values.Add(info.Text);
+            if (a.TargetIsMe) line.OnMe = true;
+            else if (a.Target != null && !line.Others.Contains(a.Target)) line.Others.Add(a.Target);
         }
     }
 }

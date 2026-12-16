@@ -3,14 +3,16 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Objects.Enums;
+using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
 using LuminaAction = Lumina.Excel.Sheets.Action;
+using LuminaStatus = Lumina.Excel.Sheets.Status;
 
 namespace AvisosBoss;
 
 /// <summary>Qué hay que avisar para una habilidad, ya con tus cambios aplicados.</summary>
-public sealed record Resolved(string Text, string? Group, string? Label, string Cat, Vector4 Color, float Scale);
+public sealed record Resolved(string Text, string? Group, string? Label, string Cat, Vector4 Color, float Scale, string? Encounter = null);
 
 /// <summary>Un aviso que se está mostrando ahora.</summary>
 public sealed class ActiveCallout
@@ -21,6 +23,10 @@ public sealed class ActiveCallout
     public string ActionName = "";
     public float CastTime;
     public DateTime Start;
+    public string? Target;      // "¡SOBRE TI!" o el nombre del jugador al que apunta
+    public bool TargetIsMe;
+    public string? Key;         // avisos que duran mientras exista algo (tethers, debuffs)
+    public bool SeenThisFrame;
 }
 
 /// <summary>Un casteo enemigo visto (pestaña Registro).</summary>
@@ -28,31 +34,47 @@ public sealed record SeenCast(DateTime Time, string Caster, uint ActionId, strin
 
 /// <summary>
 /// Cada frame mira los enemigos cercanos. Cuando uno empieza a castear, busca la habilidad en la base de datos
-/// (y en tus cambios) y la anuncia. Solo lee información del juego, no actúa por ti.
+/// (y en tus cambios) y la anuncia. También avisa de marcadores, tethers y debuffs de bosses sobre ti.
+/// Solo lee información del juego, no actúa por ti.
 /// </summary>
 public sealed class CastWatcher : IDisposable
 {
     private const int MaxRecent = 300;
+    public const string OnYou = "¡SOBRE TI!";
 
     private readonly Plugin plugin;
     private readonly HashSet<(ulong, uint)> announced = new();
     private readonly HashSet<(ulong, uint)> castingNow = new();
     private readonly Dictionary<string, DateTime> lastSpoken = new();
+    private readonly List<TetherNow> tethers = new();
+    private readonly Dictionary<string, float> maxRemaining = new();
 
     public List<ActiveCallout> Active { get; } = new();
     public List<SeenCast> Recent { get; } = new();
+    public Events Events { get; } = new();
+    public LearnedTimelines Learned { get; }
 
     /// <summary>Lo siguiente que va a hacer el boss según la línea de tiempo del combate (o null).</summary>
     public NextInfo? Next { get; private set; }
     public Timelines Timelines { get; } = new();
 
+    /// <summary>Combate en el que estamos, deducido de lo que lanza el boss (o null si no se sabe).</summary>
+    public string? CurrentEncounter { get; private set; }
+
     public CastWatcher(Plugin plugin)
     {
         this.plugin = plugin;
+        Learned = new LearnedTimelines(Plugin.PluginInterface.ConfigDirectory.FullName);
+        Events.MarkerAppeared += OnMarker;
         Plugin.Framework.Update += OnUpdate;
     }
 
-    public void Dispose() => Plugin.Framework.Update -= OnUpdate;
+    public void Dispose()
+    {
+        Plugin.Framework.Update -= OnUpdate;
+        Events.MarkerAppeared -= OnMarker;
+        Events.Dispose();
+    }
 
     public static bool InCombat => Plugin.Condition[ConditionFlag.InCombat];
 
@@ -61,21 +83,31 @@ public sealed class CastWatcher : IDisposable
         Plugin.Condition[ConditionFlag.BoundByDuty56] ||
         Plugin.Condition[ConditionFlag.BoundByDuty95];
 
+    public static string ZoneKey => Plugin.ClientState.TerritoryType.ToString();
+
+    /// <summary>Rol del personaje según el juego: 1 tanque, 2 DPS cuerpo a cuerpo, 3 DPS a distancia, 4 healer.</summary>
+    public static byte Role => (byte)(Plugin.ObjectTable.LocalPlayer?.ClassJob.ValueNullable?.Role ?? 0);
+
+    public static bool IsTank => Role == 1;
+
     private void OnUpdate(IFramework framework)
     {
         try
         {
             var cfg = plugin.Configuration;
             var now = DateTime.Now;
-            Active.RemoveAll(a => (now - a.Start).TotalSeconds > a.CastTime + cfg.LingerSeconds);
+            Active.RemoveAll(a => a.Key == null && (now - a.Start).TotalSeconds > a.CastTime + cfg.LingerSeconds);
             if (Next != null && (now - Next.At).TotalSeconds > 3) Next = null;
             plugin.Overrides.Update();
+            Learned.Update(InCombat);
 
             if (!Plugin.ClientState.IsLoggedIn || (cfg.OnlyInDuty && !InDuty))
             {
                 announced.Clear();
                 Timelines.Reset();
                 Next = null;
+                CurrentEncounter = null;
+                Active.RemoveAll(a => a.Key != null);
                 return;
             }
 
@@ -90,12 +122,20 @@ public sealed class CastWatcher : IDisposable
                 if (announced.Add(key)) OnCastStarted(npc);
             }
             announced.IntersectWith(castingNow);
+
+            // Avisos que duran mientras exista algo: tethers y debuffs sobre ti
+            foreach (var a in Active) a.SeenThisFrame = false;
+            if (cfg.Category("tether").Enabled) CheckTethers();
+            if (cfg.Category("debuff").Enabled) CheckDebuffs();
+            Active.RemoveAll(a => a.Key != null && !a.SeenThisFrame);
         }
         catch (Exception e)
         {
             Plugin.Log.Error(e, "[Avisos] Error vigilando casteos");
         }
     }
+
+    // ================= Casteos =================
 
     private void OnCastStarted(IBattleNpc npc)
     {
@@ -106,26 +146,56 @@ public sealed class CastWatcher : IDisposable
         Recent.Insert(0, new SeenCast(DateTime.Now, npc.Name.TextValue, id, name, castTime));
         if (Recent.Count > MaxRecent) Recent.RemoveRange(MaxRecent, Recent.Count - MaxRecent);
 
+        var info = Resolve(id);
+        if (info?.Encounter != null) CurrentEncounter = info.Encounter;
         UpdateNext(id);
 
-        var info = Resolve(id);
         if (info == null) return;
         // Los avisos que has escrito tú salen siempre; el resto respeta el tiempo mínimo de casteo
         if (castTime < plugin.Configuration.MinCastTime && plugin.Overrides.Get(id)?.Text == null) return;
 
-        Announce(info, npc.GameObjectId, id, name, castTime);
+        var (target, isMe) = TargetOf(npc);
+        Announce(info, npc.GameObjectId, id, name, castTime, target, isMe);
+    }
+
+    /// <summary>¿A quién apunta el casteo? Solo cuenta si es un jugador (no el propio enemigo ni el suelo).</summary>
+    private (string? Name, bool IsMe) TargetOf(IBattleNpc npc)
+    {
+        if (!plugin.Configuration.ShowCastTarget) return (null, false);
+        var targetId = npc.CastTargetObjectId;
+        if (targetId == 0 || targetId == npc.GameObjectId) return (null, false);
+        var me = Plugin.ObjectTable.LocalPlayer;
+        if (me != null && targetId == me.GameObjectId) return (OnYou, true);
+        var target = Plugin.ObjectTable.SearchById(targetId);
+        if (target is IPlayerCharacter pc) return ($"sobre {pc.Name.TextValue}", false);
+        return (null, false);
     }
 
     private void UpdateNext(uint id)
     {
-        if (!plugin.Configuration.Category("next").Enabled) return;
+        var cfg = plugin.Configuration;
+        if (!cfg.Category("next").Enabled) return;
+
         var r = Timelines.OnCast(id);
-        if (r == null) return;
-        var (ev, seconds, encounter) = r.Value;
-        if (seconds > plugin.Configuration.NextMaxSeconds) { Next = null; return; }
-        var text = DescribeEvent(ev);
-        if (string.IsNullOrWhiteSpace(text)) return;
-        Next = new NextInfo(text, DateTime.Now.AddSeconds(seconds), encounter);
+        if (r != null)
+        {
+            var (ev, seconds, encounter) = r.Value;
+            CurrentEncounter ??= Database.EncounterFromNamespace(encounter);
+            if (seconds > cfg.NextMaxSeconds) { Next = null; return; }
+            var text = DescribeEvent(ev);
+            if (!string.IsNullOrWhiteSpace(text)) Next = new NextInfo(text, DateTime.Now.AddSeconds(seconds), encounter);
+            Learned.OnCast(ZoneKey, id, InCombat); // seguimos grabando, por si acaso
+            return;
+        }
+
+        // Sin línea de tiempo de BossMod: la aprendida en intentos anteriores
+        var learned = Learned.OnCast(ZoneKey, id, InCombat);
+        if (learned == null || !cfg.UseLearnedTimelines) return;
+        var (aid, inSecs) = learned.Value;
+        if (inSecs > cfg.NextMaxSeconds) { Next = null; return; }
+        var info = Resolve(aid, ignoreFilters: true);
+        var t = info != null ? (info.Label != null ? $"► {info.Label}: {info.Text}" : info.Text) : GetActionName(aid);
+        Next = new NextInfo(t, DateTime.Now.AddSeconds(inSecs), "aprendida");
     }
 
     /// <summary>Texto para un paso futuro: tu aviso o el de la base de datos; si el boss elige, las opciones posibles.</summary>
@@ -145,7 +215,7 @@ public sealed class CastWatcher : IDisposable
         {
             if (Database.Variants.TryGetValue(aid, out var v))
             {
-                label ??= v.Label;
+                label ??= Database.GameLabel(v);
                 var val = (plugin.Overrides.Get(aid)?.Text ?? v.Value).ToUpperInvariant();
                 if (!values.Contains(val)) values.Add(val);
             }
@@ -163,20 +233,22 @@ public sealed class CastWatcher : IDisposable
         var ov = plugin.Overrides.Get(id);
         if (ov?.Hide == true && !ignoreFilters) return null;
 
-        string? text = null, group = null, label = null;
+        string? text = null, group = null, label = null, encounter = null;
         string cat;
 
         if (Database.Variants.TryGetValue(id, out var v))
         {
             cat = "variant";
             group = v.Group;
-            label = v.Label;
+            label = Database.GameLabel(v);
             text = ov?.Text ?? v.Value.ToUpperInvariant();
+            encounter = Database.EncounterFromGroup(v.Group);
         }
         else if (Database.Shapes.TryGetValue(id, out var s))
         {
             cat = s.Cat;
             text = ov?.Text ?? s.Text;
+            encounter = s.Note;
         }
         else if (ov?.Text != null)
         {
@@ -194,18 +266,127 @@ public sealed class CastWatcher : IDisposable
         }
 
         if (string.IsNullOrWhiteSpace(text)) return null;
+        if (!ignoreFilters && encounter != null && cfg.DisabledEncounters.Contains(encounter) && ov?.Text == null) return null;
+
         var style = cfg.Category(cat);
         if (!style.Enabled && !ignoreFilters && ov?.Text == null) return null;
 
-        return new Resolved(text, group, label, cat, ov?.Color ?? style.Color, ov?.Scale ?? 1f);
+        var scale = ov?.Scale ?? 1f;
+        if (cat == "tank" && !ignoreFilters)
+        {
+            switch (cfg.TankbusterMode)
+            {
+                case TankbusterMode.OnlyTanks when !IsTank: return null;
+                case TankbusterMode.BigForTanks: scale *= IsTank ? 1.35f : 0.75f; break;
+            }
+        }
+
+        return new Resolved(text, group, label, cat, ov?.Color ?? style.Color, scale, encounter);
     }
 
-    public void Announce(Resolved info, ulong caster, uint actionId, string actionName, float castTime)
+    // ================= Marcadores =================
+
+    private void OnMarker(uint actorId, uint markerId)
+    {
+        var cfg = plugin.Configuration;
+        if (!cfg.Category("marker").Enabled) return;
+        if (cfg.OnlyInDuty && !InDuty) return;
+        if (CurrentEncounter != null && cfg.DisabledEncounters.Contains(CurrentEncounter)) return;
+
+        var isMe = Events.IsMe(actorId);
+        if (!isMe && !(cfg.MarkersForParty && Events.IsPartyMember(actorId))) return;
+
+        var text = Extras.IconText(markerId, CurrentEncounter);
+        if (text == null && !cfg.ShowUnknownMarkers) return;
+        text ??= $"Marcador {markerId}";
+
+        var cat = text.StartsWith("Tankbuster", StringComparison.Ordinal) ? "tank" : "marker";
+        var style = cfg.Category(cat);
+        var scale = 1f;
+        if (cat == "tank" && cfg.TankbusterMode == TankbusterMode.BigForTanks) scale = IsTank ? 1.35f : 0.75f;
+
+        var who = Plugin.ObjectTable.SearchByEntityId(actorId)?.Name.TextValue ?? "";
+        var info = new Resolved(text, null, null, cat, style.Color, scale, CurrentEncounter);
+        Announce(info, 0x1_0000_0000UL + actorId, markerId, $"Marcador {markerId}", cfg.MarkerSeconds, isMe ? OnYou : $"sobre {who}", isMe);
+    }
+
+    // ================= Tethers =================
+
+    private void CheckTethers()
+    {
+        var cfg = plugin.Configuration;
+        if (CurrentEncounter != null && cfg.DisabledEncounters.Contains(CurrentEncounter)) return;
+        Events.ReadTethers(tethers);
+        foreach (var t in tethers)
+        {
+            var meInvolved = Events.IsMe(t.SourceId) || Events.IsMe(t.TargetId);
+            var partyInvolved = Events.IsPartyMember(t.SourceId) || Events.IsPartyMember(t.TargetId);
+            if (!meInvolved && !(cfg.MarkersForParty && partyInvolved)) continue;
+
+            var text = Extras.TetherText(t.TetherId, CurrentEncounter);
+            if (text == null && !cfg.ShowUnknownMarkers) continue;
+            text ??= $"Tether {t.TetherId}";
+
+            var other = Events.IsMe(t.SourceId) ? t.Target : t.Source;
+            var target = meInvolved ? OnYou : $"sobre {(Events.IsPartyMember(t.SourceId) ? t.Source : t.Target)}";
+            var style = cfg.Category("tether");
+            UpsertPersistent($"tether:{t.SourceId}:{t.TargetId}:{t.TetherId}",
+                new Resolved(text, null, null, "tether", style.Color, 1f, CurrentEncounter),
+                other.Length > 0 ? $"con {other}" : "", 0, target, meInvolved);
+        }
+    }
+
+    // ================= Debuffs de bosses sobre ti =================
+
+    private void CheckDebuffs()
+    {
+        var cfg = plugin.Configuration;
+        var me = Plugin.ObjectTable.LocalPlayer;
+        if (me == null) return;
+        foreach (var st in me.StatusList)
+        {
+            if (st.StatusId == 0 || !Extras.IsBossStatus(st.StatusId, out var enc)) continue;
+            if (cfg.DisabledEncounters.Contains(enc)) continue;
+            var row = Plugin.DataManager.GetExcelSheet<LuminaStatus>().GetRowOrDefault(st.StatusId);
+            if (row == null || row.Value.StatusCategory != 2) continue; // solo perjudiciales
+            var ov = plugin.Overrides.Get(0x8000_0000 + st.StatusId);
+            if (ov?.Hide == true) continue;
+
+            var name = row.Value.Name.ExtractText();
+            var text = ov?.Text ?? (st.Param > 1 && row.Value.MaxStacks > 1 ? $"{name} ×{st.Param}" : name);
+            var style = cfg.Category("debuff");
+            UpsertPersistent($"status:{st.StatusId}", new Resolved(text, null, null, "debuff", ov?.Color ?? style.Color, ov?.Scale ?? 1f, enc),
+                "Debuff en ti", st.RemainingTime, OnYou, true);
+        }
+    }
+
+    /// <summary>Crea o actualiza un aviso que dura mientras exista algo (un tether, un debuff).</summary>
+    private void UpsertPersistent(string key, Resolved info, string actionName, float remaining, string? target, bool isMe)
+    {
+        var now = DateTime.Now;
+        if (!maxRemaining.TryGetValue(key, out var max) || remaining > max) maxRemaining[key] = max = remaining;
+        var total = max > 0 ? max : 3600f; // sin duración: barra llena
+        foreach (var a in Active)
+        {
+            if (a.Key != key) continue;
+            a.SeenThisFrame = true;
+            a.Info = info;
+            a.CastTime = total;
+            a.Start = max > 0 ? now.AddSeconds(-(total - remaining)) : now;
+            return;
+        }
+        maxRemaining[key] = remaining;
+        Announce(info, 0, 0, actionName, total, target, isMe, key);
+    }
+
+    // ================= Mostrar y anunciar =================
+
+    public void Announce(Resolved info, ulong caster, uint actionId, string actionName, float castTime, string? target = null, bool targetIsMe = false, string? key = null)
     {
         var cfg = plugin.Configuration;
         if (cfg.ShowOverlay)
         {
-            Active.RemoveAll(a => a.Caster == caster && caster != 0);
+            if (key == null) Active.RemoveAll(a => a.Caster == caster && caster != 0);
             Active.Add(new ActiveCallout
             {
                 Caster = caster,
@@ -214,10 +395,15 @@ public sealed class CastWatcher : IDisposable
                 ActionName = actionName,
                 CastTime = Math.Max(castTime, 0.5f),
                 Start = DateTime.Now,
+                Target = target,
+                TargetIsMe = targetIsMe,
+                Key = key,
+                SeenThisFrame = true,
             });
         }
 
         var spoken = info.Label != null ? $"{info.Label}: {info.Text}" : info.Text;
+        if (targetIsMe) spoken += ", sobre ti";
         // Si varios enemigos lanzan lo mismo a la vez, solo se avisa una vez por chat, mensaje o voz
         var now = DateTime.Now;
         if (lastSpoken.TryGetValue(spoken, out var last) && (now - last).TotalSeconds < 1.5) return;
@@ -233,7 +419,7 @@ public sealed class CastWatcher : IDisposable
     {
         var info = id != 0 ? Resolve(id, ignoreFilters: true) : null;
         info ??= new Resolved("Frontal (media sala)", null, null, "aoe", plugin.Configuration.Category("aoe").Color, 1f);
-        Announce(info, 0, id, id != 0 ? GetActionName(id) : "Prueba", 4f);
+        Announce(info, 0, id, id != 0 ? GetActionName(id) : "Prueba", 4f, id == 0 ? OnYou : null, id == 0);
     }
 
     public static string GetActionName(uint actionId)
