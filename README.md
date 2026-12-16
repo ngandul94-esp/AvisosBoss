@@ -21,7 +21,7 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 - **Resumen al acabar** el combate o el wipe: en qué AoE estabas dentro cuando cayeron y cuáles esquivaste, en una ventana o en el chat (`/avisos resumen`).
 - **Perfiles**: guarda tus ajustes con un nombre y haz que cambien solos según el contenido (mundo abierto, mazmorras, trials, extremes, raids, savage, ultimates...).
 - **Debuffs de bosses sobre ti** (Doom, vulnerabilidades…): como en el juego, el icono del estado con el tiempo dentro, a la derecha o debajo de los avisos (o, si lo prefieres, como un aviso más con texto y barra).
-- **Línea de tiempo aprendida**: en los combates sin línea de tiempo de BossMod (mazmorras, trials normales…), el plugin apunta lo que hace el boss y, desde el segundo intento, avisa de lo siguiente.
+- **Línea de tiempo aprendida**: en los combates sin línea de tiempo de BossMod (mazmorras, trials normales…), el plugin graba cada pelea y la guarda a nombre del boss (no por zona: los grupos de enemigos normales no cuentan). Guarda hasta 6 intentos por boss y solo avisa de lo siguiente cuando al menos 2 intentos coinciden; si el boss ha hecho cosas distintas en ese punto, avisa «A o B». La lista de bosses aprendidos está en la pestaña *Combates*.
 - **Desactivar por combate**: pestaña *Combates* o `/avisos combate` para apagar los avisos de un combate que ya te sabes.
 - **Interruptor general**: `/avisos on` y `/avisos off`, o pulsa en **«Avisos: ON/OFF»** en la barra de arriba, junto al minimapa (clic derecho: abre los ajustes). Apagado no se ve el marco ni suena nada.
 - **Icono de la habilidad** delante de cada aviso, el mismo que usa el juego (se puede quitar en *Aspecto*).

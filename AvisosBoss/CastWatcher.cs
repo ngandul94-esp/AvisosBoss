@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -221,7 +222,7 @@ public sealed class CastWatcher : IDisposable
         var info = Resolve(id);
         if (info?.Encounter != null) CurrentEncounter = info.Encounter;
         Diagnostics.Add($"CASTEO {id} «{name}» de {npc.Name.TextValue} ({castTime:0.0} s) → {(info == null ? "sin aviso" : info.Label != null ? $"► {info.Label}: {info.Text}" : info.Text)}{(info != null && castTime < plugin.Configuration.MinCastTime ? " (no se avisa: casteo corto)" : "")}");
-        UpdateNext(id);
+        UpdateNext(id, npc);
 
         if (info == null) return;
         // Los avisos que has escrito tú salen siempre; el resto respeta el tiempo mínimo de casteo
@@ -244,7 +245,7 @@ public sealed class CastWatcher : IDisposable
         return (null, false);
     }
 
-    private void UpdateNext(uint id)
+    private void UpdateNext(uint id, IBattleNpc npc)
     {
         var cfg = plugin.Configuration;
         if (!cfg.Category("next").Enabled) return;
@@ -261,19 +262,24 @@ public sealed class CastWatcher : IDisposable
                 Next = new NextInfo(text, DateTime.Now.AddSeconds(seconds), encounter);
                 Diagnostics.Add($"SIGUIENTE (BossMod): {text} en {seconds:0.0} s");
             }
-            Learned.OnCast(ZoneKey, id, InCombat); // seguimos grabando, por si acaso
+            Learned.OnCast(ZoneKey, npc, id, InCombat); // seguimos grabando, por si acaso
             return;
         }
 
         // Sin línea de tiempo de BossMod: la aprendida en intentos anteriores
-        var learned = Learned.OnCast(ZoneKey, id, InCombat);
+        var learned = Learned.OnCast(ZoneKey, npc, id, InCombat);
         if (learned == null || !cfg.UseLearnedTimelines) return;
-        var (aid, inSecs) = learned.Value;
+        var p = learned.Value;
+        var inSecs = p.In;
         if (inSecs > cfg.NextMaxSeconds) { Next = null; return; }
-        var info = Resolve(aid, ignoreFilters: true);
-        var t = info != null ? (info.Label != null ? $"► {info.Label}: {info.Text}" : info.Text) : GetActionName(aid);
+        string Describe(uint aid)
+        {
+            var info = Resolve(aid, ignoreFilters: true);
+            return info != null ? (info.Label != null ? $"► {info.Label}: {info.Text}" : info.Text) : GetActionName(aid);
+        }
+        var t = p.Aids.Count == 1 ? Describe(p.Aids[0]) : string.Join(" o ", p.Aids.Select(Describe));
         Next = new NextInfo(t, DateTime.Now.AddSeconds(inSecs), "aprendida");
-        Diagnostics.Add($"SIGUIENTE (aprendida): {t} en {inSecs:0.0} s");
+        Diagnostics.Add($"SIGUIENTE (aprendida, {p.Agree}/{p.Seen} intentos coinciden): {t} en {inSecs:0.0} s");
     }
 
     /// <summary>Texto para un paso futuro: tu aviso o el de la base de datos; si el boss elige, las opciones posibles.</summary>

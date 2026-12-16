@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -162,13 +163,8 @@ public sealed class MainWindow : Window
         var nextMax = cfg.NextMaxSeconds;
         ImGui.SetNextItemWidth(220);
         if (ImGui.SliderFloat("Avisar si falta como mucho", ref nextMax, 5f, 90f, "%.0f s")) { cfg.NextMaxSeconds = nextMax; changed = true; }
-        changed |= Check("En combates sin línea de tiempo, aprenderla de mis intentos (a partir del segundo intento)", cfg.UseLearnedTimelines, v => cfg.UseLearnedTimelines = v);
-        ImGui.TextDisabled($"Zonas aprendidas: {plugin.Watcher.Learned.Count}.");
-        if (plugin.Watcher.Learned.HasZone(CastWatcher.ZoneKey))
-        {
-            ImGui.SameLine();
-            if (ImGui.SmallButton("Olvidar la de esta zona")) plugin.Watcher.Learned.Forget(CastWatcher.ZoneKey);
-        }
+        changed |= Check("En combates sin línea de tiempo, aprenderla de mis intentos", cfg.UseLearnedTimelines, v => cfg.UseLearnedTimelines = v);
+        ImGui.TextDisabled($"Se aprende por boss y solo avisa cuando al menos 2 intentos coinciden; si el boss ha variado, avisa «A o B». Bosses aprendidos: {plugin.Watcher.Learned.Count} (lista en la pestaña Combates).");
 
         Header("Recordatorio de mitigación");
         ImGui.TextWrapped("En los combates con línea de tiempo, avisa unos segundos antes de un raidwide o un tankbuster para que prepares la mitigación.");
@@ -436,7 +432,7 @@ public sealed class MainWindow : Window
             ImGui.BulletText($"Exportada el {d.Exported:dd/MM/yyyy HH:mm} con la versión {d.PluginVersion}");
             ImGui.BulletText($"{d.Profiles.Count} perfiles · {d.DisabledEncounters.Count} combates desactivados");
             ImGui.BulletText(d.CustomCallouts != null ? "Incluye tus avisos personalizados (sustituyen a los de aquí)" : "Sin avisos personalizados (se conservan los de aquí)");
-            ImGui.BulletText(d.LearnedTimelines != null ? "Incluye líneas aprendidas (sustituyen a las de aquí)" : "Sin líneas aprendidas (se conservan las de aquí)");
+            ImGui.BulletText(d.Learned != null ? "Incluye líneas aprendidas (sustituyen a las de aquí)" : "Sin líneas aprendidas (se conservan las de aquí)");
             if (ImGui.Button("Sí, importar"))
             {
                 var ok = Backup.Apply(plugin, d, out var msg);
@@ -587,6 +583,39 @@ public sealed class MainWindow : Window
     private bool onlyWithTimeline;
     private string? selectTab;
 
+    private void DrawLearned()
+    {
+        var learned = plugin.Watcher.Learned;
+        using var node = ImRaii.TreeNode($"Líneas de tiempo aprendidas ({learned.Count} bosses)###learned");
+        if (!node) return;
+        ImGui.TextWrapped("Bosses sin línea de tiempo de BossMod que el plugin ha aprendido de tus intentos. «Siguiente» se avisa a partir de 2 intentos que coincidan.");
+        if (learned.Count == 0)
+        {
+            ImGui.TextDisabled("Todavía ninguno.");
+            return;
+        }
+        var current = learned.CurrentKey;
+        string? forget = null;
+        var terr = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.TerritoryType>();
+        foreach (var (key, line) in learned.Lines.OrderByDescending(kv => kv.Value.Updated))
+        {
+            using var id = ImRaii.PushId(key);
+            var place = terr.GetRowOrDefault(line.Territory)?.PlaceName.ValueNullable?.Name.ExtractText() ?? "";
+            var longest = line.Attempts.Count == 0 ? 0 : line.Attempts.Max(a => a.Count == 0 ? 0 : a[^1].T);
+            var ready = line.Attempts.Count >= 2;
+            var color = key == current ? new Vector4(1f, 0.8f, 0.4f, 1f) : ready ? new Vector4(0.6f, 1f, 0.6f, 1f) : new Vector4(0.75f, 0.75f, 0.75f, 1f);
+            ImGui.TextColored(color, $"{line.Name}");
+            ImGui.SameLine();
+            ImGui.TextDisabled($"{place} · {line.Attempts.Count} intentos · el más largo {longest / 60:0}:{longest % 60:00} · {(ready ? "ya avisa" : "falta 1 intento")}");
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Olvidar")) forget = key;
+        }
+        if (forget != null) learned.Forget(forget);
+        if (ImGui.SmallButton("Olvidar todas") && ImGui.GetIO().KeyCtrl) learned.ForgetAll();
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Mantén Ctrl pulsado al hacer clic.");
+        ImGui.Spacing();
+    }
+
     private void DrawEncounters()
     {
         var cfg = plugin.Configuration;
@@ -595,6 +624,7 @@ public sealed class MainWindow : Window
 
         ImGui.TextWrapped("Todos los combates que conoce el plugin, por expansión y tipo de contenido. Despliega uno para ver lo que tiene de especial. Desmarca un combate para no recibir sus avisos (tus avisos propios siguen saliendo).");
         ImGui.Spacing();
+        DrawLearned();
 
         if (current != null)
         {
