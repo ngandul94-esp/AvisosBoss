@@ -73,7 +73,7 @@ public sealed class CastWatcher : IDisposable
             castingNow.Clear();
             foreach (var obj in Plugin.ObjectTable)
             {
-                if (obj is not IBattleNpc npc || npc.BattleNpcKind != BattleNpcSubKind.Enemy) continue;
+                if (obj is not IBattleNpc npc || npc.BattleNpcKind != BattleNpcSubKind.Combatant) continue;
                 if (!npc.IsCasting || npc.CastActionId == 0) continue;
 
                 var key = (npc.GameObjectId, npc.CastActionId);
