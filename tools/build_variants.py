@@ -67,10 +67,17 @@ def tokens(name):
     return [t for t in TOKEN_RE.findall(name) if not t.isdigit()]
 
 
+SEQ_LETTERS = {"L": "izquierda", "R": "derecha"}
+
+
 def analyse(name):
     toks = [t for t in tokens(name) if t not in NOISE]
     variants, stem = [], []
     for i, t in enumerate(toks):
+        # códigos como "LR" o "RLR" al final del nombre: secuencia izquierda/derecha
+        if i == len(toks) - 1 and len(toks) > 1 and re.fullmatch(r"[LR]{2,4}", t):
+            variants.append(t)
+            continue
         if t in VOCAB and (t not in SHORT_TOKENS or i == len(toks) - 1) and not (t in SHORT_TOKENS and len(toks) == 1):
             variants.append(t)
         else:
@@ -82,6 +89,7 @@ COMMENT_WORDS = {
     "left": "izquierda", "right": "derecha", "front": "delante", "forward": "delante", "back": "detrás",
     "backward": "detrás", "behind": "detrás", "rear": "detrás", "north": "norte", "south": "sur", "east": "este",
     "west": "oeste", "in": "dentro", "inside": "dentro", "out": "fuera", "outside": "fuera",
+    "sides": "lados", "side": "lado",
     "clockwise": "sentido horario", "counterclockwise": "sentido antihorario", "ccw": "sentido antihorario", "cw": "sentido horario",
 }
 VISUAL_RE = re.compile(r"visual \(([^)]*)\)", re.I)
@@ -92,18 +100,39 @@ def comment_hint(comment):
     if not m:
         return None
     words = re.findall(r"[a-z]+", m.group(1).lower())
+    then = re.search(r"\bthen\b|\bfollowed\b", m.group(1), re.I)
     found = []
     for w in words:
-        if w in COMMENT_WORDS and COMMENT_WORDS[w] not in found:
+        if w in COMMENT_WORDS and (then or COMMENT_WORDS[w] not in found):
             found.append(COMMENT_WORDS[w])
     # "in"/"out" son demasiado comunes en inglés; exigimos que no sean lo único si hay más de 4 palabras
     if not found or (set(found) <= {"dentro", "fuera"} and len(words) > 4):
         return None
-    return " y ".join(found[:3])
+    sep = " → " if re.search(r"\bthen\b|\bfollowed\b", m.group(1), re.I) else " y "
+    return sep.join(found[:4])
 
 
 def spaced(stem):
     return " ".join(stem)
+
+
+def token_value(t):
+    if re.fullmatch(r"[LR]{2,4}", t):
+        return " → ".join(SEQ_LETTERS[c] for c in t)
+    return VOCAB[t][1]
+
+
+def token_cat(t):
+    return "side" if re.fullmatch(r"[LR]{2,4}", t) else VOCAB[t][0]
+
+
+def join_values(variants):
+    """Varias direcciones del mismo tipo en un nombre (InOut, LeftRight...) son una secuencia."""
+    vals = [token_value(t) for t in variants]
+    cats = [token_cat(t) for t in variants]
+    if len(vals) > 1 and len(set(cats)) == 1:
+        return " → ".join(vals)
+    return " ".join(vals)
 
 
 def parse_file(src, exclude, out):
@@ -140,7 +169,7 @@ def parse_file(src, exclude, out):
         for stem, members in families.items():
             if len({v for _, v in members}) < 2:
                 continue  # sin alternativas: no hay elección que avisar
-            cats = {VOCAB[t][0] for _, v in members for t in v}
+            cats = {token_cat(t) for _, v in members for t in v}
             has_width = "width" in cats
             other = cats - {"width"}
             group_key = f"{ns}.{''.join(stem)}"
@@ -150,12 +179,12 @@ def parse_file(src, exclude, out):
                     continue
                 if has_width and other:
                     # p. ej. FireWide / FireNarrow: solo avisamos de los anchos
-                    if not any(t in WIDE_TOKENS for t in variants):
+                    if not any(t in WIDE_TOKENS for t in variants):  # noqa
                         continue
-                    value = " ".join(VOCAB[t][1] for t in variants if VOCAB[t][0] != "width")
+                    value = join_values([t for t in variants if token_cat(t) != "width"])
                     out[aid] = {"Id": aid, "Group": group_key, "Label": f"{label} (anchos)", "Value": value}
                 else:
-                    value = " ".join(VOCAB[t][1] for t in variants)
+                    value = join_values(variants)
                     out[aid] = {"Id": aid, "Group": group_key, "Label": label, "Value": value}
 
 

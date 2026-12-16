@@ -28,6 +28,8 @@ public class Configuration : IPluginConfiguration
     public bool OverlayLocked { get; set; } = false;
     public float LingerSeconds { get; set; } = 1.0f;
     public bool ShowCastBar { get; set; } = true;
+    public float NextMaxSeconds { get; set; } = 30f; // no anunciar "siguiente" si falta más que esto
+    public float NextScale { get; set; } = 0.7f;     // tamaño de la línea "Siguiente" respecto a los avisos
 
     // Otros canales
     public bool ShowToast { get; set; } = false;
@@ -48,6 +50,7 @@ public class Configuration : IPluginConfiguration
         ("aoe", "Zonas de daño (conos, líneas, círculos, donuts...)", new(1f, 1f, 1f, 1f)),
         ("auto", "Deducidos de los datos del juego", new(0.8f, 0.8f, 0.8f, 1f)),
         ("custom", "Mis avisos (habilidades añadidas por mí)", new(0.6f, 1f, 0.6f, 1f)),
+        ("next", "Siguiente mecánica (según la línea de tiempo del combate)", new(0.65f, 0.8f, 1f, 1f)),
     ];
 
     public CategoryStyle Category(string id)

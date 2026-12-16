@@ -42,6 +42,7 @@ jobs:
           git clone --depth 1 https://github.com/awgil/ffxiv_bossmod.git "$env:RUNNER_TEMP\bm"
           python -I tools/build_db.py "$env:RUNNER_TEMP\bmr" "$env:RUNNER_TEMP\bm" AvisosBoss/Data/boss_db.json
           python -I tools/build_variants.py "$env:RUNNER_TEMP\bmr\BossMod\Modules" AvisosBoss/Data/variants.json
+          python -I tools/build_timelines.py AvisosBoss/Data/timelines.json "$env:RUNNER_TEMP\bm" "$env:RUNNER_TEMP\bmr"
 
       - name: Descargar Dalamud
         shell: pwsh

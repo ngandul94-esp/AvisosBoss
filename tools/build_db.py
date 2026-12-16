@@ -35,7 +35,44 @@ def num(s):
         return None
 
 
+FOLLOW_WORDS = [
+    (r"knockback", "empuje"), (r"raidwide", "daño a toda la sala"), (r"stack", "juntarse"),
+    (r"spread", "separarse"), (r"tankbuster|buster", "tankbuster"), (r"wide aoe", "AoE ancho"),
+    (r"donut", "donut"), (r"circle|out\b", "círculo"), (r"cross", "cruz"), (r"cleave", "cleave"),
+    (r"cone", "cono"), (r"line|rect", "línea"), (r"explosion|aoe", "explosión"), (r"tower", "torres"),
+    (r"front", "delante"), (r"back|behind|rear", "detrás"), (r"sides?", "lados"),
+]
+
+
+def sequence_suffix(comment: str) -> str:
+    """'..., followed by knockback' -> ' → empuje'; 'raidwide x7' -> ' ×7'."""
+    c = comment.lower()
+    out = ""
+    m = re.search(r"\bx\s?(\d+)\b|\b(\d+)x\b", c)
+    if m:
+        n = int(m.group(1) or m.group(2))
+        if 2 <= n <= 20:
+            out += f" ×{n}"
+    m = re.search(r"\b(?:then|followed by)\s+([a-z /-]+)", c)
+    if m:
+        tail = m.group(1)
+        for pat, es in FOLLOW_WORDS:
+            if re.search(pat, tail):
+                out += f" → luego {es}"
+                break
+        else:
+            out += " → luego otro golpe"
+    return out
+
+
 def describe(comment: str, name: str):
+    text = _describe(comment, name)
+    if text:
+        text += sequence_suffix(comment)
+    return text
+
+
+def _describe(comment: str, name: str):
     """Devuelve un aviso en español o None si no sabemos describirlo."""
     c = comment.lower()
     caster, _, rest = c.partition("->")

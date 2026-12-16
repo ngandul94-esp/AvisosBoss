@@ -42,6 +42,10 @@ public sealed class CastWatcher : IDisposable
     public List<ActiveCallout> Active { get; } = new();
     public List<SeenCast> Recent { get; } = new();
 
+    /// <summary>Lo siguiente que va a hacer el boss según la línea de tiempo del combate (o null).</summary>
+    public NextInfo? Next { get; private set; }
+    public Timelines Timelines { get; } = new();
+
     public CastWatcher(Plugin plugin)
     {
         this.plugin = plugin;
@@ -62,11 +66,14 @@ public sealed class CastWatcher : IDisposable
             var cfg = plugin.Configuration;
             var now = DateTime.Now;
             Active.RemoveAll(a => (now - a.Start).TotalSeconds > a.CastTime + cfg.LingerSeconds);
+            if (Next != null && (now - Next.At).TotalSeconds > 3) Next = null;
             plugin.Overrides.Update();
 
             if (!Plugin.ClientState.IsLoggedIn || (cfg.OnlyInDuty && !InDuty))
             {
                 announced.Clear();
+                Timelines.Reset();
+                Next = null;
                 return;
             }
 
@@ -97,12 +104,54 @@ public sealed class CastWatcher : IDisposable
         Recent.Insert(0, new SeenCast(DateTime.Now, npc.Name.TextValue, id, name, castTime));
         if (Recent.Count > MaxRecent) Recent.RemoveRange(MaxRecent, Recent.Count - MaxRecent);
 
+        UpdateNext(id);
+
         var info = Resolve(id);
         if (info == null) return;
         // Los avisos que has escrito tú salen siempre; el resto respeta el tiempo mínimo de casteo
         if (castTime < plugin.Configuration.MinCastTime && plugin.Overrides.Get(id)?.Text == null) return;
 
         Announce(info, npc.GameObjectId, id, name, castTime);
+    }
+
+    private void UpdateNext(uint id)
+    {
+        if (!plugin.Configuration.Category("next").Enabled) return;
+        var r = Timelines.OnCast(id);
+        if (r == null) return;
+        var (ev, seconds, encounter) = r.Value;
+        if (seconds > plugin.Configuration.NextMaxSeconds) { Next = null; return; }
+        var text = DescribeEvent(ev);
+        if (string.IsNullOrWhiteSpace(text)) return;
+        Next = new NextInfo(text, DateTime.Now.AddSeconds(seconds), encounter);
+    }
+
+    /// <summary>Texto para un paso futuro: tu aviso o el de la base de datos; si el boss elige, las opciones posibles.</summary>
+    public string DescribeEvent(TimelineEvent ev)
+    {
+        if (ev.Aids.Count == 1)
+        {
+            var info = Resolve(ev.Aids[0], ignoreFilters: true);
+            if (info != null) return info.Label != null ? $"► {info.Label}: {info.Text}" : info.Text;
+            return ev.Name.Length > 0 ? ev.Name : GetActionName(ev.Aids[0]);
+        }
+
+        // Varias posibilidades: si son variantes de la misma mecánica, se muestran las opciones
+        string? label = null;
+        var values = new List<string>();
+        foreach (var aid in ev.Aids)
+        {
+            if (Database.Variants.TryGetValue(aid, out var v))
+            {
+                label ??= v.Label;
+                var val = (plugin.Overrides.Get(aid)?.Text ?? v.Value).ToUpperInvariant();
+                if (!values.Contains(val)) values.Add(val);
+            }
+        }
+        if (label != null && values.Count > 1) return $"► {label}: ¿{string.Join(" o ", values)}?";
+        if (ev.Name.Length > 0) return ev.Name;
+        var first = Resolve(ev.Aids[0], ignoreFilters: true);
+        return first?.Text ?? GetActionName(ev.Aids[0]);
     }
 
     /// <summary>Busca qué avisar para una habilidad. Devuelve null si no hay nada (o está oculto/desactivado).</summary>

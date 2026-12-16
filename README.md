@@ -9,6 +9,8 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 
 - Unas **12.000 habilidades** descritas y **1.240 con elección** (izquierda/derecha, delante/detrás, dentro/fuera, cerca/lejos, puntos cardinales, giro, círculo/donut/cruz, elementos, luz/oscuridad, colores, grande/pequeño, pares/impares) en unos **1.300 combates**.
 - Puedes cambiar el **texto, el color y el tamaño** de cualquier aviso, ocultarlo o añadir los tuyos, todo desde el juego.
+- **Secuencias**: si una habilidad encadena golpes, el aviso lo dice (`► Leaping One Two Paw: DERECHA → IZQUIERDA → DERECHA`, `Daño a toda la sala ×7`, `Línea → luego empuje`).
+- **Siguiente mecánica**: en unos 156 combates con línea de tiempo (extremes, savages, ultimates, alliance raids, criterion…) avisa de lo que hará el boss después: `Siguiente: Cruz · en 8 s`. Si el boss va a elegir entre varias opciones, las muestra: `Siguiente: ► Half Full: ¿DERECHA o IZQUIERDA?`.
 - Opcional: mensaje del juego en el centro, chat o voz.
 
 ## Instalarlo (jugadores)
@@ -63,7 +65,7 @@ El repositorio tiene que ser **público** para que Dalamud pueda descargar el pl
 
 ## Cómo funciona
 
-`tools/build_db.py` y `tools/build_variants.py` leen el código de BossMod Reborn (los enums `AID` de cada combate y sus comentarios) y generan `AvisosBoss/Data/*.json`, que van dentro del plugin. En el juego, el plugin mira cada frame qué castean los enemigos cercanos y busca la habilidad en esa base de datos. Si activas *Describir también las habilidades que no están en la base de datos*, para el resto deduce la forma a partir de los datos del propio juego.
+`tools/build_db.py`, `tools/build_variants.py` y `tools/build_timelines.py` leen el código de BossMod Reborn (los enums `AID` de cada combate, sus comentarios y las líneas de tiempo de los archivos `*States.cs`) y generan `AvisosBoss/Data/*.json`, que van dentro del plugin. En el juego, el plugin mira cada frame qué castean los enemigos cercanos y busca la habilidad en esa base de datos. Si activas *Describir también las habilidades que no están en la base de datos*, para el resto deduce la forma a partir de los datos del propio juego.
 
 Limitación: las elecciones que no se ven en la habilidad que se castea (marcadores sobre la cabeza, tethers, cambios del suelo…) no se detectan.
 

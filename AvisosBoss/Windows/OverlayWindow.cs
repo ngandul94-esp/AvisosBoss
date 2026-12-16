@@ -45,7 +45,7 @@ public sealed class OverlayWindow : Window
     public override bool DrawConditions()
     {
         var cfg = plugin.Configuration;
-        return cfg.ShowOverlay && (!cfg.OverlayLocked || plugin.Watcher.Active.Count > 0);
+        return cfg.ShowOverlay && (!cfg.OverlayLocked || plugin.Watcher.Active.Count > 0 || plugin.Watcher.Next != null);
     }
 
     public override void PreDraw()
@@ -58,7 +58,8 @@ public sealed class OverlayWindow : Window
         var cfg = plugin.Configuration;
         BuildLines();
 
-        if (lines.Count == 0)
+        var next = plugin.Watcher.Next;
+        if (lines.Count == 0 && next == null)
         {
             ImGui.TextDisabled("Aquí saldrán los avisos de los bosses.");
             ImGui.TextDisabled("Arrástrame donde quieras y escribe /avisos fijar.");
@@ -76,6 +77,14 @@ public sealed class OverlayWindow : Window
                 ImGui.SetWindowFontScale(1f);
                 ImGui.ProgressBar(l.Fraction, new Vector2(260 * ImGuiHelpers.GlobalScale, 0), $"{l.ActionName}  {l.Remaining:0.0} s");
             }
+        }
+
+        if (next != null)
+        {
+            var secs = (next.At - DateTime.Now).TotalSeconds;
+            var when = secs > 0.5 ? $"en {secs:0} s" : "ya";
+            ImGui.SetWindowFontScale(cfg.OverlayScale * cfg.NextScale);
+            ImGui.TextColored(cfg.Category("next").Color, $"Siguiente: {next.Text} · {when}");
         }
         ImGui.SetWindowFontScale(1f);
     }

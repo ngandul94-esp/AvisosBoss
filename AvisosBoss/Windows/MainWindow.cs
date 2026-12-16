@@ -85,6 +85,13 @@ public sealed class MainWindow : Window
         changed |= Check("Barra con el tiempo de casteo", cfg.ShowCastBar, v => cfg.ShowCastBar = v);
         changed |= Check("Fijar (sin fondo, no se mueve ni recibe clics)", cfg.OverlayLocked, v => cfg.OverlayLocked = v);
 
+        Header("Siguiente mecánica");
+        ImGui.TextWrapped($"En los {plugin.Watcher.Timelines.Count} combates con línea de tiempo (extremes, savages, ultimates, alliance raids...) avisa de lo que hará el boss después. Actívalo o cámbiale el color en «Qué avisar».");
+        var nextMax = cfg.NextMaxSeconds;
+        if (ImGui.SliderFloat("Avisar si falta como mucho", ref nextMax, 5f, 90f, "%.0f s")) { cfg.NextMaxSeconds = nextMax; changed = true; }
+        var nextScale = cfg.NextScale;
+        if (ImGui.SliderFloat("Tamaño de la línea «Siguiente»", ref nextScale, 0.3f, 1.5f, "%.1fx")) { cfg.NextScale = nextScale; changed = true; }
+
         Header("Otros avisos");
         changed |= Check("Mensaje del juego en el centro de la pantalla", cfg.ShowToast, v => cfg.ShowToast = v);
         changed |= Check("Escribirlo en el chat (solo lo ves tú)", cfg.EchoToChat, v => cfg.EchoToChat = v);

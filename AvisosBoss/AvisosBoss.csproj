@@ -14,6 +14,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Data\boss_db.json" LogicalName="AvisosBoss.boss_db.json" />
     <EmbeddedResource Include="Data\variants.json" LogicalName="AvisosBoss.variants.json" />
+    <EmbeddedResource Include="Data\timelines.json" LogicalName="AvisosBoss.timelines.json" />
   </ItemGroup>
 
   <ItemGroup>
