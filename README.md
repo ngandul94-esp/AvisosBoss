@@ -14,6 +14,7 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 - **A quién apunta**: si el ataque va contra un jugador, el aviso lo dice: `Tankbuster · ¡SOBRE TI!` o `Juntarse · sobre Fulano`.
 - **Marcadores sobre la cabeza y tethers** con nombre (`Juntarse`, `Separarse`, `Tankbuster`, `Orden 2`, `Tether: estíralo`…), sacados de BossMod: unos 2.100 marcadores y 900 tethers de cientos de combates.
 - **Según tu rol**: los tankbusters pueden salir grandes si eres tanque y pequeños si no, o solo si eres tanque.
+- **¡Te va a dar!**: si un enemigo castea un AoE (círculo, cono, línea, donut, cruz o carga) y estás dentro, suena una alarma (el sonido `<se.N>` que elijas, o la voz diciendo «¡Sal!») y sale «¡ESTÁS DENTRO DEL AoE!» en rojo con los segundos que quedan. La forma se calcula con los datos del juego, como hace BossMod.
 - **Debuffs de bosses sobre ti** (Doom, vulnerabilidades…), con el tiempo que les queda.
 - **Línea de tiempo aprendida**: en los combates sin línea de tiempo de BossMod (mazmorras, trials normales…), el plugin apunta lo que hace el boss y, desde el segundo intento, avisa de lo siguiente.
 - **Desactivar por combate**: pestaña *Combates* o `/avisos combate` para apagar los avisos de un combate que ya te sabes.

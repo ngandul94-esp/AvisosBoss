@@ -89,6 +89,27 @@ public sealed class MainWindow : Window
         if (ImGui.RadioButton("Grandes si soy tanque, pequeños si no", cfg.TankbusterMode == TankbusterMode.BigForTanks)) { cfg.TankbusterMode = TankbusterMode.BigForTanks; changed = true; }
         if (ImGui.RadioButton("Solo si soy tanque", cfg.TankbusterMode == TankbusterMode.OnlyTanks)) { cfg.TankbusterMode = TankbusterMode.OnlyTanks; changed = true; }
 
+        Header("Peligro: un AoE te va a dar");
+        ImGui.TextWrapped("Mientras un enemigo castea un AoE (círculo, cono, línea, donut, cruz o carga), el plugin calcula si estás dentro. Si lo estás, suena una alarma y sale un aviso en rojo. Es una estimación con los datos del juego: en algunas mecánicas especiales puede fallar.");
+        changed |= Check("Avisar si estoy dentro de un AoE", cfg.DangerEnabled, v => cfg.DangerEnabled = v);
+        using (ImRaii.Disabled(!cfg.DangerEnabled))
+        {
+            using var indent = ImRaii.PushIndent(20f, true);
+            changed |= Check("Sonido de alarma", cfg.DangerSound, v => cfg.DangerSound = v);
+            ImGui.SameLine();
+            var se = cfg.DangerSoundId;
+            ImGui.SetNextItemWidth(160);
+            if (ImGui.SliderInt("##dangerse", ref se, 1, 16, "<se.%d>")) { cfg.DangerSoundId = se; changed = true; }
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Probar##danger")) plugin.Watcher.PlayDanger();
+            changed |= Check("Decir «¡Sal!» con la voz (pestaña Sonido y mensajes)", cfg.DangerVoice, v => cfg.DangerVoice = v);
+            changed |= Check("Mostrar «¡ESTÁS DENTRO DEL AoE!» en el marco", cfg.DangerShowText, v => cfg.DangerShowText = v);
+            changed |= Check("Volver a sonar si salgo y vuelvo a entrar", cfg.DangerRepeat, v => cfg.DangerRepeat = v);
+            var dmin = cfg.DangerMinCastTime;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Solo casteos de al menos", ref dmin, 0f, 5f, "%.1f s")) { cfg.DangerMinCastTime = dmin; changed = true; }
+        }
+
         Header("Marcadores sobre la cabeza y tethers");
         if (plugin.Watcher.Events.HookError != null)
             ImGui.TextColored(ErrorColor, "En esta versión del juego no se pueden leer los marcadores (habrá que actualizar el plugin). Los tethers sí funcionan.");

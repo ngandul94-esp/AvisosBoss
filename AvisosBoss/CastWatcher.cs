@@ -58,6 +58,15 @@ public sealed class CastWatcher : IDisposable
     public NextInfo? Next { get; private set; }
     public Timelines Timelines { get; } = new();
 
+    // Peligro: AoEs que te van a dar
+    private readonly Dictionary<(ulong, uint), bool> insideBefore = new();
+    private readonly HashSet<(ulong, uint)> dangerSeen = new();
+    private DateTime lastDangerSound;
+
+    /// <summary>¿Estás ahora dentro de un AoE que se está casteando? Y cuánto le falta al más próximo.</summary>
+    public bool DangerNow { get; private set; }
+    public float DangerRemaining { get; private set; }
+
     /// <summary>Combate en el que estamos, deducido de lo que lanza el boss (o null si no se sabe).</summary>
     public string? CurrentEncounter { get; private set; }
 
@@ -107,11 +116,15 @@ public sealed class CastWatcher : IDisposable
                 Timelines.Reset();
                 Next = null;
                 CurrentEncounter = null;
+                DangerNow = false;
                 Active.RemoveAll(a => a.Key != null);
                 return;
             }
 
             castingNow.Clear();
+            DangerNow = false;
+            DangerRemaining = float.MaxValue;
+            var me = Plugin.ObjectTable.LocalPlayer;
             foreach (var obj in Plugin.ObjectTable)
             {
                 if (obj is not IBattleNpc npc || npc.BattleNpcKind != BattleNpcSubKind.Combatant) continue;
@@ -120,8 +133,11 @@ public sealed class CastWatcher : IDisposable
                 var key = (npc.GameObjectId, npc.CastActionId);
                 castingNow.Add(key);
                 if (announced.Add(key)) OnCastStarted(npc);
+                if (cfg.DangerEnabled && me != null) CheckDanger(npc, key, me.Position);
             }
             announced.IntersectWith(castingNow);
+            dangerSeen.IntersectWith(castingNow);
+            foreach (var k in new List<(ulong, uint)>(insideBefore.Keys)) if (!castingNow.Contains(k)) insideBefore.Remove(k);
 
             // Avisos que duran mientras exista algo: tethers y debuffs sobre ti
             foreach (var a in Active) a.SeenThisFrame = false;
@@ -282,6 +298,52 @@ public sealed class CastWatcher : IDisposable
         }
 
         return new Resolved(text, group, label, cat, ov?.Color ?? style.Color, scale, encounter);
+    }
+
+    // ================= Peligro: AoE que te va a dar =================
+
+    private void CheckDanger(IBattleNpc npc, (ulong, uint) key, Vector3 me)
+    {
+        var cfg = plugin.Configuration;
+        if (npc.TotalCastTime < cfg.DangerMinCastTime) return;
+        var remaining = npc.TotalCastTime - npc.CurrentCastTime;
+        if (remaining < 0.2f) return;
+        if (Database.Shapes.TryGetValue(npc.CastActionId, out var s) && cfg.DisabledEncounters.Contains(s.Note)) return;
+        if (plugin.Overrides.Get(npc.CastActionId)?.Hide == true) return;
+
+        var hit = DangerZones.Hits(npc, me);
+        if (hit == null) return;
+        var inside = hit.Value;
+        var wasInside = insideBefore.TryGetValue(key, out var w) && w;
+        insideBefore[key] = inside;
+        if (!inside) return;
+
+        DangerNow = true;
+        DangerRemaining = Math.Min(DangerRemaining, remaining);
+
+        // Sonar al empezar el casteo estando dentro, o al volver a entrar (si está activado)
+        var first = dangerSeen.Add(key);
+        if (!first && (wasInside || !cfg.DangerRepeat)) return;
+        var now = DateTime.Now;
+        if ((now - lastDangerSound).TotalSeconds < 1.0) return; // varios AoE a la vez: un solo aviso
+        lastDangerSound = now;
+        PlayDanger();
+    }
+
+    public unsafe void PlayDanger()
+    {
+        var cfg = plugin.Configuration;
+        try
+        {
+            if (cfg.DangerSound)
+                FFXIVClientStructs.FFXIV.Client.UI.UIGlobals.PlayChatSoundEffect((uint)Math.Clamp(cfg.DangerSoundId, 1, 16));
+            if (cfg.DangerVoice)
+                plugin.Speech.Speak("¡Sal!", Math.Max(cfg.TtsRate, 3), cfg.TtsVolume);
+        }
+        catch (Exception e)
+        {
+            Plugin.Log.Debug(e, "[Avisos] No se pudo reproducir el sonido de peligro");
+        }
     }
 
     // ================= Marcadores =================

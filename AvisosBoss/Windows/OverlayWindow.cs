@@ -53,7 +53,7 @@ public sealed class OverlayWindow : Window
         if (plugin.TestMode) return true; // modo prueba: se ve siempre, para colocarlo
 
         // Fuera del modo prueba, el marco solo aparece cuando hay algo que avisar
-        var hasCallouts = plugin.Watcher.Active.Count > 0 || plugin.Watcher.Next != null;
+        var hasCallouts = plugin.Watcher.Active.Count > 0 || plugin.Watcher.Next != null || (cfg.DangerShowText && plugin.Watcher.DangerNow);
         if (!hasCallouts) return false;
         if (!cfg.OverlayLocked) return true;
 
@@ -90,7 +90,19 @@ public sealed class OverlayWindow : Window
         BuildLines();
 
         var next = plugin.Watcher.Next;
-        if (lines.Count == 0 && next == null)
+
+        // Peligro: estás dentro de un AoE que va a caer
+        var danger = cfg.DangerShowText && plugin.Watcher.DangerNow;
+        if (danger)
+        {
+            ImGui.SetWindowFontScale(cfg.OverlayScale * 1.1f);
+            var blink = (DateTime.Now.Millisecond / 250) % 2 == 0;
+            ImGui.TextColored(blink ? new Vector4(1f, 0.15f, 0.15f, 1f) : new Vector4(1f, 0.55f, 0.2f, 1f),
+                $"¡ESTÁS DENTRO DEL AoE!  {plugin.Watcher.DangerRemaining:0.0} s");
+            ImGui.SetWindowFontScale(1f);
+        }
+
+        if (lines.Count == 0 && next == null && !danger)
         {
             ImGui.TextDisabled("Modo prueba: aquí saldrán los avisos de los bosses.");
             ImGui.TextDisabled("Arrástrame donde quieras. Para terminar, escribe /avisos prueba.");

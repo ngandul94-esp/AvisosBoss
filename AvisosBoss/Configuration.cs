@@ -49,6 +49,15 @@ public class Configuration : IPluginConfiguration
     public bool UseLearnedTimelines { get; set; } = true;  // "Siguiente" con lo aprendido en combates sin línea de tiempo
     public HashSet<string> DisabledEncounters { get; set; } = new();
 
+    // Peligro: estás dentro de un AoE que va a caer
+    public bool DangerEnabled { get; set; } = true;
+    public bool DangerSound { get; set; } = true;
+    public int DangerSoundId { get; set; } = 6;            // como <se.6> en el chat
+    public bool DangerVoice { get; set; } = false;         // decir "¡Sal!" con la voz
+    public bool DangerShowText { get; set; } = true;       // "¡ESTÁS DENTRO DEL AoE!" en el marco
+    public float DangerMinCastTime { get; set; } = 1.0f;   // casteos más cortos no dan tiempo a reaccionar
+    public bool DangerRepeat { get; set; } = true;         // volver a sonar si sales y vuelves a entrar
+
     // Overlay
     public bool ShowOverlay { get; set; } = true;
     public float OverlayScale { get; set; } = 2.0f;
