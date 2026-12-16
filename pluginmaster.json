@@ -1,6 +1,37 @@
 [
   {
     "Author": "ngand",
+    "Name": "Auras Fáciles",
+    "InternalName": "AurasFaciles",
+    "AssemblyVersion": "1.0.0.0",
+    "Description": "Un \"WeakAuras\" sencillo y en castellano: crea avisos de tus habilidades (cuándo están listas), de tus buffs y de los debuffs que pones en tu objetivo, eligiéndolos de una lista con iconos. Los avisos se agrupan y se colocan solos en fila, columna o cuadrícula, así que nunca se montan unos encima de otros.",
+    "ApplicableVersion": "any",
+    "Tags": [
+      "auras",
+      "cooldowns",
+      "buffs",
+      "debuffs",
+      "weakauras",
+      "español"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "Punchline": "Avisos de tus cooldowns, buffs y debuffs, fáciles de crear y sin solaparse.",
+    "AcceptsFeedback": true,
+    "RepoUrl": "https://github.com/ngandul94-esp/AvisosBoss",
+    "IconUrl": "https://raw.githubusercontent.com/ngandul94-esp/AvisosBoss/main/images/aurasfaciles.png",
+    "DownloadLinkInstall": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/AurasFaciles-v1.0.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/AurasFaciles-v1.0.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/AurasFaciles-v1.0.0/latest.zip",
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "LastUpdate": 1797430178
+  },
+  {
+    "Author": "ngand",
     "Name": "Avisos de Boss",
     "InternalName": "AvisosBoss",
     "AssemblyVersion": "1.2.0.0",
