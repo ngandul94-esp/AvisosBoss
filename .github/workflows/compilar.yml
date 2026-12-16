@@ -1,4 +1,4 @@
-# Comprueba que el plugin compila cada vez que subes cambios.
+# Comprueba que todos los plugins compilan cada vez que subes cambios.
 name: Compilar
 
 on:
@@ -11,6 +11,10 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: [AvisosBoss, AurasFaciles]
     steps:
       - uses: actions/checkout@v4
 
@@ -24,5 +28,5 @@ jobs:
           Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile dalamud.zip
           Expand-Archive -Force dalamud.zip "$env:AppData\XIVLauncher\addon\Hooks\dev"
 
-      - name: Compilar
-        run: dotnet build AvisosBoss/AvisosBoss.csproj -c Release
+      - name: Compilar ${{ matrix.plugin }}
+        run: dotnet build ${{ matrix.plugin }}/${{ matrix.plugin }}.csproj -c Release

@@ -1,17 +1,22 @@
-# Publica una versión nueva del plugin.
-# GitHub > Actions > "Publicar versión" > Run workflow > escribe la versión (por ejemplo 1.0.1).
-# Compila el plugin, actualiza la base de datos de habilidades con la última versión de BossMod,
-# crea una release con latest.zip y actualiza pluginmaster.json (lo que lee Dalamud).
+# Publica una versión nueva de uno de los plugins del repositorio.
+# GitHub > Actions > "Publicar versión" > Run workflow > elige el plugin y escribe la versión (por ejemplo 1.0.1).
+# Compila el plugin, crea una release con su latest.zip y actualiza SU entrada en pluginmaster.json
+# (las de los demás plugins se quedan como estaban).
 name: Publicar versión
 
 on:
   workflow_dispatch:
     inputs:
+      plugin:
+        description: "Plugin que quieres publicar"
+        type: choice
+        options: [AvisosBoss, AurasFaciles]
+        default: AvisosBoss
       version:
-        description: "Versión (por ejemplo 1.0.1). Tiene que ser mayor que la anterior."
+        description: "Versión (por ejemplo 1.0.1). Tiene que ser mayor que la anterior de ese plugin."
         required: true
       actualizar_datos:
-        description: "Actualizar la base de datos de habilidades con la última versión de BossMod"
+        description: "Solo Avisos de Boss: actualizar la base de datos de habilidades con la última versión de BossMod"
         type: boolean
         default: true
 
@@ -21,6 +26,11 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      PLUGIN: ${{ inputs.plugin }}
+      VERSION: ${{ inputs.version }}
+      # Avisos de Boss conserva sus etiquetas de siempre (v1.2.0); los demás llevan su nombre delante
+      TAG: ${{ inputs.plugin == 'AvisosBoss' && format('v{0}', inputs.version) || format('{0}-v{1}', inputs.plugin, inputs.version) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -29,12 +39,12 @@ jobs:
           dotnet-version: "10.0.x"
 
       - uses: actions/setup-python@v5
-        if: ${{ inputs.actualizar_datos }}
+        if: ${{ inputs.plugin == 'AvisosBoss' && inputs.actualizar_datos }}
         with:
           python-version: "3.12"
 
       - name: Actualizar datos desde BossMod Reborn
-        if: ${{ inputs.actualizar_datos }}
+        if: ${{ inputs.plugin == 'AvisosBoss' && inputs.actualizar_datos }}
         continue-on-error: true
         shell: pwsh
         run: |
@@ -51,29 +61,30 @@ jobs:
           Expand-Archive -Force dalamud.zip "$env:AppData\XIVLauncher\addon\Hooks\dev"
 
       - name: Compilar
-        run: dotnet build AvisosBoss/AvisosBoss.csproj -c Release -p:Version=${{ inputs.version }}.0 -p:RepoUrl=https://github.com/${{ github.repository }}
+        run: dotnet build ${{ env.PLUGIN }}/${{ env.PLUGIN }}.csproj -c Release -p:Version=${{ env.VERSION }}.0 -p:RepoUrl=https://github.com/${{ github.repository }}
 
       - name: Preparar latest.zip y pluginmaster.json
         shell: pwsh
         run: |
-          $zip = Get-ChildItem -Recurse -Path AvisosBoss/bin -Filter latest.zip | Select-Object -First 1
+          $plugin = $env:PLUGIN
+          $zip = Get-ChildItem -Recurse -Path "$plugin/bin" -Filter latest.zip | Select-Object -First 1
           if (-not $zip) { throw "No se ha generado latest.zip" }
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item $zip.FullName dist/latest.zip -Force
 
-          # El manifiesto que genera DalamudPackager (AvisosBoss.json), junto al zip o dentro de él
-          $manifestPath = Join-Path $zip.DirectoryName "AvisosBoss.json"
+          $manifestPath = Join-Path $zip.DirectoryName "$plugin.json"
           if (-not (Test-Path $manifestPath)) {
             Expand-Archive -Force dist/latest.zip "$env:RUNNER_TEMP\pkg"
-            $manifestPath = "$env:RUNNER_TEMP\pkg\AvisosBoss.json"
+            $manifestPath = "$env:RUNNER_TEMP\pkg\$plugin.json"
           }
           $m = Get-Content $manifestPath -Raw | ConvertFrom-Json
 
           $repo = "${{ github.repository }}"
-          $url = "https://github.com/$repo/releases/download/v${{ inputs.version }}/latest.zip"
+          $url = "https://github.com/$repo/releases/download/$env:TAG/latest.zip"
+          $icon = if ($plugin -eq "AvisosBoss") { "icon.png" } else { "$($plugin.ToLower()).png" }
           $extra = [ordered]@{
             RepoUrl             = "https://github.com/$repo"
-            IconUrl             = "https://raw.githubusercontent.com/$repo/main/images/icon.png"
+            IconUrl             = "https://raw.githubusercontent.com/$repo/main/images/$icon"
             DownloadLinkInstall = $url
             DownloadLinkUpdate  = $url
             DownloadLinkTesting = $url
@@ -82,17 +93,27 @@ jobs:
             LastUpdate          = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
           }
           foreach ($k in $extra.Keys) { $m | Add-Member -Force -NotePropertyName $k -NotePropertyValue $extra[$k] }
-          $m | ConvertTo-Json -Depth 6 -AsArray | Set-Content pluginmaster.json -Encoding utf8
+
+          # Sustituye solo la entrada de este plugin y conserva las demás
+          $list = @()
+          if (Test-Path pluginmaster.json) {
+            $old = Get-Content pluginmaster.json -Raw | ConvertFrom-Json
+            foreach ($e in @($old)) { if ($e -and $e.InternalName -ne $m.InternalName) { $list += $e } }
+          }
+          $list += $m
+          $list = $list | Sort-Object InternalName
+          ConvertTo-Json -InputObject @($list) -Depth 6 | Set-Content pluginmaster.json -Encoding utf8
           Get-Content pluginmaster.json
 
       - name: Crear release en GitHub
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ inputs.version }}
-          name: Avisos de Boss ${{ inputs.version }}
+          tag_name: ${{ env.TAG }}
+          name: ${{ inputs.plugin }} ${{ inputs.version }}
           files: dist/latest.zip
+          make_latest: ${{ inputs.plugin == 'AvisosBoss' }}
           body: |
-            Versión ${{ inputs.version }}. Se instala y actualiza solo desde Dalamud con el repositorio:
+            ${{ inputs.plugin }} ${{ inputs.version }}. Se instala y actualiza solo desde Dalamud con el repositorio:
             https://raw.githubusercontent.com/${{ github.repository }}/main/pluginmaster.json
 
       - name: Guardar pluginmaster.json y datos actualizados
@@ -101,5 +122,6 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add pluginmaster.json AvisosBoss/Data
-          git commit -m "Versión ${{ inputs.version }}"
+          git commit -m "$env:PLUGIN $env:VERSION"
+          git pull --rebase origin main
           git push

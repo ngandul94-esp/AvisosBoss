@@ -2,4 +2,7 @@
   <Project Path="AvisosBoss/AvisosBoss.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="AurasFaciles/AurasFaciles.csproj">
+    <Platform Project="x64" />
+  </Project>
 </Solution>

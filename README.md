@@ -1,3 +1,43 @@
+# Plugins de FFXIV en castellano
+
+Este repositorio tiene dos plugins de Dalamud. Se instalan los dos desde la misma dirección:
+
+```
+https://raw.githubusercontent.com/ngandul94-esp/AvisosBoss/main/pluginmaster.json
+```
+
+(`/xlsettings` → **Experimental** → **Custom Plugin Repositories** → pega la dirección, pulsa **+**, marca la casilla y **Guardar**. Después, `/xlplugins`.)
+
+| Plugin | Qué hace | Comando |
+|---|---|---|
+| **Avisos de Boss** | Avisa de lo que hace y lo que elige cada boss, y de la siguiente mecánica | `/avisos` |
+| **Auras Fáciles** | Un «WeakAuras» sencillo: avisos de tus cooldowns, buffs y debuffs, sin solaparse | `/auras` |
+
+---
+
+# Auras Fáciles
+
+Crea avisos de tus habilidades y efectos **sin escribir IDs**, con un asistente de 4 pasos:
+
+1. **Qué vigilar**: una habilidad tuya, un buff o efecto sobre ti, o un debuff en tu objetivo (tus DoTs).
+2. **Elegir**: de una lista con iconos y buscador. Para buffs y debuffs te enseña **lo que tienes puesto ahora mismo** y lo que has visto hace poco, así que basta con usar la habilidad y pinchar.
+3. **Cuándo**: «siempre con su cuenta atrás», «solo cuando esté lista», «cuando falte o se esté acabando (X s)»…
+4. **Cómo se ve**: icono con cuenta atrás, barra o texto; color; y en qué **grupo** va.
+
+**Nada se solapa**: cada grupo es un bloque en pantalla y sus auras se colocan solas en fila, columna o cuadrícula, en el orden de la lista. Para moverlo, activa **Colocar en pantalla** y arrastra el grupo entero.
+
+- Cada grupo puede verse solo en combate (por defecto), solo en contenido o siempre.
+- Las auras se guardan por job (o para todos los jobs).
+- **Compartir**: copia tus auras como un texto y pégalo a otra persona; ella lo importa con un botón.
+
+| Comando | Qué hace |
+|---|---|
+| `/auras` | Abre la ventana |
+| `/auras nueva` | Crea un aura nueva |
+| `/auras colocar` | Activa o desactiva el modo de colocar en pantalla |
+
+---
+
 # Avisos de Boss
 
 Plugin de Dalamud para FFXIV. Cuando un boss empieza a lanzar una habilidad, te dice **qué es** y, si la habilidad tiene varias versiones, **qué ha elegido**:
@@ -13,19 +53,9 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 - **Siguiente mecánica**: en unos 156 combates con línea de tiempo (extremes, savages, ultimates, alliance raids, criterion…) avisa de lo que hará el boss después: `Siguiente: Cruz · en 8 s`. Si el boss va a elegir entre varias opciones, las muestra: `Siguiente: ► Half Full: ¿DERECHA o IZQUIERDA?`.
 - Opcional: mensaje del juego en el centro, chat o voz.
 
-## Instalarlo (jugadores)
+## Instalarlo
 
-1. En el juego, escribe `/xlsettings` → **Experimental** → **Custom Plugin Repositories**.
-2. Pega esta dirección y pulsa **+**, marca la casilla y **Guardar**:
-
-   ```
-   https://raw.githubusercontent.com/ngandul94-esp/AvisosBoss/main/pluginmaster.json
-   ```
-
-3. `/xlplugins` → busca **Avisos de Boss** → **Instalar**.
-4. Escribe `/avisos` para abrir los ajustes.
-
-Las actualizaciones llegan solas desde Dalamud, como cualquier otro plugin.
+Ver arriba. En `/xlplugins` busca **Avisos de Boss** → **Instalar**, y escribe `/avisos` para abrir los ajustes. Las actualizaciones llegan solas desde Dalamud.
 
 ## Uso
 
@@ -48,7 +78,7 @@ Tus cambios se guardan en `mis_avisos.json` (botón *Abrir carpeta de mis avisos
 Todo lo hace GitHub; no hace falta instalar nada en tu ordenador.
 
 1. **Settings → Actions → General → Workflow permissions**: marca **Read and write permissions** y guarda (solo la primera vez).
-2. **Actions → Publicar versión → Run workflow**, escribe la versión (`1.0.0` la primera vez; después `1.0.1`, `1.1.0`…; siempre mayor que la anterior) y pulsa **Run workflow**.
+2. **Actions → Publicar versión → Run workflow**, elige el **plugin** y escribe la versión (`1.0.0` la primera vez; después `1.0.1`, `1.1.0`…; siempre mayor que la anterior) y pulsa **Run workflow**.
 3. En unos minutos:
    - compila el plugin,
    - actualiza la base de datos con la última versión de BossMod (combates nuevos incluidos),

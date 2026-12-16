@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>1.0.0.0</Version>
+    <Author>ngand</Author>
+    <Name>Auras Fáciles</Name>
+    <InternalName>AurasFaciles</InternalName>
+    <Punchline>Avisos de tus cooldowns, buffs y debuffs, fáciles de crear y sin solaparse.</Punchline>
+    <Description>Un "WeakAuras" sencillo y en castellano: crea avisos de tus habilidades (cuándo están listas), de tus buffs y de los debuffs que pones en tu objetivo, eligiéndolos de una lista con iconos. Los avisos se agrupan y se colocan solos en fila, columna o cuadrícula, así que nunca se montan unos encima de otros.</Description>
+    <Tags>auras;cooldowns;buffs;debuffs;weakauras;español</Tags>
+    <RepoUrl>https://github.com/ngandul94-esp/AvisosBoss</RepoUrl>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+</Project>
