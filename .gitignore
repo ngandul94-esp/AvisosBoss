@@ -1,0 +1,8 @@
+.vs/
+obj/
+bin/
+*.userdist/
+dalamud.zip
+*.user
+.vs/
+.idea/

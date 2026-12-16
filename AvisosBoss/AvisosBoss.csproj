@@ -8,7 +8,7 @@
     <Punchline>Avisos en español de lo que hace y lo que elige cada boss.</Punchline>
     <Description>Cuando un boss empieza a lanzar una habilidad, muestra en grande qué es (frontal, donut, raidwide, tankbuster...) y, si tiene varias versiones, cuál ha elegido: izquierda/derecha, dentro/fuera, elementos, colores... Puedes cambiar el texto, el color y el tamaño de cada aviso. Datos de habilidades obtenidos de BossMod Reborn (licencia BSD-3).</Description>
     <Tags>avisos;callouts;boss;español;spanish</Tags>
-    <RepoUrl>https://github.com/</RepoUrl>
+    <RepoUrl>https://github.com/ngandul94-esp/AvisosBoss</RepoUrl>
   </PropertyGroup>
 
   <ItemGroup>

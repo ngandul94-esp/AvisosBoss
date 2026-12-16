@@ -1,0 +1,28 @@
+# Comprueba que el plugin compila cada vez que subes cambios.
+name: Compilar
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["pluginmaster.json", "**.md"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Descargar Dalamud
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://goatcorp.github.io/dalamud-distrib/latest.zip -OutFile dalamud.zip
+          Expand-Archive -Force dalamud.zip "$env:AppData\XIVLauncher\addon\Hooks\dev"
+
+      - name: Compilar
+        run: dotnet build AvisosBoss/AvisosBoss.csproj -c Release
