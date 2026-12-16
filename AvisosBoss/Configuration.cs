@@ -80,7 +80,8 @@ public class Configuration : IPluginConfiguration
     public bool ShortTexts { get; set; } = false;
     public bool GroupSimultaneous { get; set; } = true;   // avisos que caen a la vez, en una sola línea
     public float GroupSeconds { get; set; } = 1.0f;          // solo la palabra clave («CONO», «JUNTA»...)
-    public bool TrackDeaths { get; set; } = true;          // apuntar con qué mueres
+    public bool TrackDeaths { get; set; } = true;
+    public bool CheatSheetIfNotes { get; set; } = true;    // abrir la chuleta sola si tengo notas de ese combate          // apuntar con qué mueres
 
     // Steam Deck: se aplica solo allí, encima de los ajustes y perfiles
     public bool DeckAdjust { get; set; } = true;

@@ -57,6 +57,7 @@ public sealed class Plugin : IDalamudPlugin
         Extras.Load();
         Overrides = new Overrides(PluginInterface.ConfigDirectory.FullName);
         Deaths.Init(PluginInterface.ConfigDirectory.FullName);
+        Notes.Init(PluginInterface.ConfigDirectory.FullName);
         Watcher = new CastWatcher(this);
 
         MainWindow = new MainWindow(this);
@@ -199,7 +200,7 @@ public sealed class Plugin : IDalamudPlugin
             if (enc != lastEncounter)
             {
                 lastEncounter = enc;
-                if (enc != null && Configuration.CheatSheetAuto && !CheatSheet.IsOpen)
+                if (enc != null && (Configuration.CheatSheetAuto || (Configuration.CheatSheetIfNotes && Notes.Has(enc))) && !CheatSheet.IsOpen)
                 {
                     CheatSheet.Encounter = null;
                     CheatSheet.IsOpen = true;

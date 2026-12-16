@@ -18,6 +18,7 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 - **Miradas (gaze)**: si un enemigo castea una mirada y lo estás mirando, alarma y «¡NO LO MIRES! Date la vuelta».
 - **Recordatorio de mitigación** (desactivable): en los combates con línea de tiempo, avisa unos segundos antes de un raidwide o un tankbuster (a tanques y healers, solo a tanques o a todos).
 - **Chuleta del combate**: una ventanita con lo especial del combate en el que estás (qué elige el boss, marcadores, secuencias...). Se abre sola al empezar un combate conocido, o con `/avisos chuleta`.
+- **Mis notas**: en la chuleta (y en la pestaña *Combates*) puedes escribir tu estrategia para cada combate («voy al oeste en las torres», «mitigo en el segundo raidwide»). Salen arriba de la chuleta, la chuleta se abre sola en los combates con notas y se copian al exportar.
 - **Resumen al acabar** el combate o el wipe: en qué AoE estabas dentro cuando cayeron y cuáles esquivaste, en una ventana o en el chat (`/avisos resumen`).
 - **Perfiles**: guarda tus ajustes con un nombre y haz que cambien solos según el contenido (mundo abierto, mazmorras, trials, extremes, raids, savage, ultimates...).
 - **Debuffs de bosses sobre ti** (Doom, vulnerabilidades…): como en el juego, el icono del estado con el tiempo dentro, a la derecha o debajo de los avisos (o, si lo prefieres, como un aviso más con texto y barra).

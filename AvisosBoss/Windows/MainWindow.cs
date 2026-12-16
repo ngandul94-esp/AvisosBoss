@@ -184,6 +184,8 @@ public sealed class MainWindow : Window
 
         Header("Para aprender los combates");
         changed |= Check("Abrir la chuleta del combate al empezar uno conocido", cfg.CheatSheetAuto, v => cfg.CheatSheetAuto = v);
+        if (!cfg.CheatSheetAuto)
+            changed |= Check("...o solo si tengo notas escritas de ese combate", cfg.CheatSheetIfNotes, v => cfg.CheatSheetIfNotes = v);
         changed |= Check("Apuntar con qué muero (sale en el resumen y en la chuleta: «Donde más mueres»)", cfg.TrackDeaths, v => cfg.TrackDeaths = v);
         var deathsHere = Deaths.Total(plugin.Watcher.FightKey);
         if (deathsHere > 0)
@@ -411,7 +413,7 @@ public sealed class MainWindow : Window
 
     private void DrawBackup()
     {
-        ImGui.TextWrapped("Para tener las mismas opciones en otro ordenador (por ejemplo, en el PC y en la Steam Deck): exporta aquí y luego importa allí. Se copian todos los ajustes, los colores, los perfiles y sus reglas, los combates desactivados y tus avisos personalizados.");
+        ImGui.TextWrapped("Para tener las mismas opciones en otro ordenador (por ejemplo, en el PC y en la Steam Deck): exporta aquí y luego importa allí. Se copian todos los ajustes, los colores, los perfiles y sus reglas, los combates desactivados, tus avisos personalizados, tus notas de los combates y el registro de muertes.");
         ImGui.Checkbox("Incluir también las líneas de tiempo aprendidas", ref exportLearned);
         ImGui.Spacing();
 
@@ -788,6 +790,7 @@ public sealed class MainWindow : Window
     private static string Badges(EncounterInfo e)
     {
         var b = new List<string>();
+        if (Notes.Has(e.Key)) b.Add("mis notas");
         if (e.TimelineSteps > 0) b.Add("línea de tiempo");
         if (e.Choices.Count > 0) b.Add($"{e.Choices.Count} con elección");
         if (e.Sequences > 0) b.Add($"{e.Sequences} secuencias");

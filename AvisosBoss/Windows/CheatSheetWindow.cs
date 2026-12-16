@@ -49,8 +49,49 @@ public sealed class CheatSheetWindow : Window
     }
 
     /// <summary>Lo especial de un combate (se usa aquí y en la pestaña Combates).</summary>
+    private static string? editingKey;
+    private static string editingText = "";
+
+    /// <summary>Tus notas del combate: se ven arriba y se editan con el botón (o directamente en el recuadro).</summary>
+    private static void DrawNotes(EncounterInfo e)
+    {
+        var note = Notes.Get(e.Key);
+        if (editingKey == e.Key)
+        {
+            ImGui.TextColored(new Vector4(0.6f, 0.85f, 1f, 1f), "Mis notas:");
+            var size = new Vector2(-1, 5 * ImGui.GetTextLineHeightWithSpacing());
+            ImGui.InputTextMultiline("##notas", ref editingText, 4000, size);
+            if (ImGui.SmallButton("Guardar"))
+            {
+                Notes.Set(e.Key, editingText);
+                editingKey = null;
+            }
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Cancelar")) editingKey = null;
+        }
+        else if (note.Trim().Length > 0)
+        {
+            ImGui.TextColored(new Vector4(0.6f, 0.85f, 1f, 1f), "Mis notas:");
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Editar##notas")) { editingKey = e.Key; editingText = note; }
+            using (ImRaii.PushIndent(14f, true))
+            {
+                ImGui.PushTextWrapPos();
+                ImGui.TextUnformatted(note);
+                ImGui.PopTextWrapPos();
+            }
+        }
+        else if (ImGui.SmallButton("Escribir mis notas de este combate"))
+        {
+            editingKey = e.Key;
+            editingText = "";
+        }
+        ImGui.Separator();
+    }
+
     public static void DrawDetails(EncounterInfo e, Configuration cfg)
     {
+        DrawNotes(e);
         var deaths = Deaths.Top(e.Key, 3);
         if (deaths.Count > 0)
         {
