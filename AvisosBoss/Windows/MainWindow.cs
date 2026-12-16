@@ -859,6 +859,8 @@ public sealed class MainWindow : Window
             cfg.Save();
         }
 
+        DrawSharedProfiles();
+
         Header("Cambiar de perfil automáticamente");
         ImGui.TextDisabled($"Al entrar en una zona se aplica el perfil de su tipo de contenido. Ahora estás en: {Profiles.KindLabel(Profiles.CurrentKind())}.");
         foreach (var (kind, label) in Profiles.ContentKinds)
@@ -874,6 +876,123 @@ public sealed class MainWindow : Window
             foreach (var p in cfg.Profiles)
                 if (ImGui.Selectable(p.Name, p.Name == current)) { cfg.ProfileRules[kind] = p.Name; cfg.Save(); }
         }
+    }
+
+    private string sharedImportName = "";
+    private string? sharedSelected;
+    private SharedProfiles.Shared? sharedLoaded;
+    private bool sharedBusy;
+    private bool sharedIncludeCallouts = true;
+    private bool sharedApplyNow = true;
+    private string? sharedMessage;
+    private bool sharedOk;
+    private int shareIndex;
+    private string shareDescription = "";
+    private string shareAuthor = "";
+
+    private void DrawSharedProfiles()
+    {
+        Header("Perfiles compartidos");
+        ImGui.TextWrapped("Perfiles que se han subido al repositorio del plugin para que todos los puedan usar. Llevan los ajustes y también sus avisos personalizados.");
+        if (SharedProfiles.Loading) ImGui.TextDisabled("Descargando la lista...");
+        else if (ImGui.Button(SharedProfiles.List == null ? "Ver perfiles compartidos" : "Actualizar la lista")) SharedProfiles.Refresh();
+        if (SharedProfiles.Error != null) ImGui.TextColored(ErrorColor, SharedProfiles.Error);
+
+        var list = SharedProfiles.List;
+        if (list != null)
+        {
+            if (list.Count == 0) ImGui.TextDisabled("Todavía no hay ningún perfil compartido.");
+            foreach (var e in list)
+            {
+                using var id = ImRaii.PushId(e.Id);
+                ImGui.TextColored(new Vector4(0.6f, 0.85f, 1f, 1f), e.Name);
+                ImGui.SameLine();
+                ImGui.TextDisabled($"{(e.Author.Length > 0 ? "de " + e.Author + " · " : "")}{(e.Callouts > 0 ? $"{e.Callouts} avisos editados · " : "")}{e.Updated}");
+                ImGui.SameLine();
+                using (ImRaii.Disabled(sharedBusy))
+                {
+                    if (ImGui.SmallButton("Importar..."))
+                    {
+                        sharedSelected = e.Id;
+                        sharedLoaded = null;
+                        sharedMessage = null;
+                        sharedImportName = e.Name;
+                        sharedBusy = true;
+                        SharedProfiles.Download(e.Id).ContinueWith(t =>
+                        {
+                            sharedBusy = false;
+                            if (t.IsCompletedSuccessfully && t.Result != null) sharedLoaded = t.Result;
+                            else
+                            {
+                                sharedSelected = null;
+                                sharedOk = false;
+                                sharedMessage = "No se pudo descargar ese perfil.";
+                            }
+                        });
+                    }
+                }
+                if (e.Description.Length > 0)
+                {
+                    using var ind = ImRaii.PushIndent(14f, true);
+                    ImGui.PushTextWrapPos();
+                    ImGui.TextDisabled(e.Description);
+                    ImGui.PopTextWrapPos();
+                }
+
+                if (sharedSelected == e.Id && sharedLoaded != null)
+                {
+                    using var ind = ImRaii.PushIndent(14f, true);
+                    ImGui.SetNextItemWidth(220);
+                    ImGui.InputText("Guardarlo en Mis perfiles como", ref sharedImportName, 40);
+                    if (plugin.Configuration.Profiles.Exists(p => p.Name == sharedImportName.Trim()))
+                        ImGui.TextColored(new Vector4(1f, 0.8f, 0.4f, 1f), "Ya tienes un perfil con ese nombre: se sustituirá.");
+                    ImGui.Checkbox($"Incluir sus avisos personalizados ({sharedLoaded.Callouts.Count})", ref sharedIncludeCallouts);
+                    if (sharedIncludeCallouts && sharedLoaded.Callouts.Count > 0)
+                        ImGui.TextDisabled("En esas habilidades sustituyen a los tuyos; el resto de tus avisos se queda igual.");
+                    ImGui.Checkbox("Usarlo ya", ref sharedApplyNow);
+                    using (ImRaii.Disabled(sharedImportName.Trim().Length == 0))
+                    {
+                        if (ImGui.Button("Importar"))
+                        {
+                            sharedMessage = SharedProfiles.Import(plugin, sharedLoaded, sharedImportName.Trim(), sharedIncludeCallouts, sharedApplyNow);
+                            sharedOk = true;
+                            sharedSelected = null;
+                            sharedLoaded = null;
+                        }
+                    }
+                    ImGui.SameLine();
+                    if (ImGui.Button("Cancelar")) { sharedSelected = null; sharedLoaded = null; }
+                }
+            }
+        }
+        if (sharedMessage != null) ImGui.TextColored(sharedOk ? new Vector4(0.5f, 1f, 0.6f, 1f) : ErrorColor, sharedMessage);
+
+        Header("Compartir un perfil mío");
+        var cfg = plugin.Configuration;
+        if (cfg.Profiles.Count == 0)
+        {
+            ImGui.TextDisabled("Guarda primero un perfil arriba.");
+            return;
+        }
+        shareIndex = Math.Clamp(shareIndex, 0, cfg.Profiles.Count - 1);
+        ImGui.SetNextItemWidth(220);
+        using (var combo = ImRaii.Combo("Perfil##share", cfg.Profiles[shareIndex].Name))
+        {
+            if (combo)
+                for (var i = 0; i < cfg.Profiles.Count; ++i)
+                    if (ImGui.Selectable(cfg.Profiles[i].Name, i == shareIndex)) shareIndex = i;
+        }
+        ImGui.SetNextItemWidth(-1);
+        ImGui.InputTextWithHint("##sharedesc", "Descripción (para qué sirve, p. ej. «Discreto para mazmorras»)", ref shareDescription, 200);
+        ImGui.SetNextItemWidth(220);
+        ImGui.InputTextWithHint("##shareauthor", "Tu nombre (opcional)", ref shareAuthor, 40);
+        if (ImGui.Button("Copiar para compartir"))
+        {
+            ImGui.SetClipboardText(SharedProfiles.ShareCode(plugin, cfg.Profiles[shareIndex], shareDescription, shareAuthor));
+            sharedOk = true;
+            sharedMessage = "Código copiado. Envíaselo al dueño del repositorio para que lo añada a la lista de perfiles compartidos.";
+        }
+        ImGui.TextDisabled($"Lleva los ajustes del perfil y tus {plugin.Overrides.Count} avisos personalizados. No lleva tus notas, muertes ni líneas aprendidas.");
     }
 
     // ================= Registro =================
