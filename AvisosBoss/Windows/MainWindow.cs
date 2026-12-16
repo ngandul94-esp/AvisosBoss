@@ -217,6 +217,23 @@ public sealed class MainWindow : Window
         ImGui.SetNextItemWidth(220);
         if (ImGui.SliderFloat("Tamaño de la línea «Siguiente»", ref nextScale, 0.3f, 1.5f, "%.1fx")) { cfg.NextScale = nextScale; changed = true; }
 
+        Header("Debuffs de bosses sobre ti");
+        if (ImGui.RadioButton("Como en el juego: icono con el tiempo dentro", cfg.DebuffStyle == DebuffStyle.Icons)) { cfg.DebuffStyle = DebuffStyle.Icons; changed = true; }
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Como un aviso más (texto y barra)", cfg.DebuffStyle == DebuffStyle.Text)) { cfg.DebuffStyle = DebuffStyle.Text; changed = true; }
+        using (ImRaii.Disabled(cfg.DebuffStyle != DebuffStyle.Icons))
+        {
+            ImGui.TextUnformatted("Posición:");
+            ImGui.SameLine();
+            if (ImGui.RadioButton("A la derecha de los avisos", cfg.DebuffPlacement == DebuffPlacement.Right)) { cfg.DebuffPlacement = DebuffPlacement.Right; changed = true; }
+            ImGui.SameLine();
+            if (ImGui.RadioButton("Debajo de los avisos", cfg.DebuffPlacement == DebuffPlacement.Below)) { cfg.DebuffPlacement = DebuffPlacement.Below; changed = true; }
+            var dsz = cfg.DebuffIconSize;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Tamaño de los iconos", ref dsz, 24f, 96f, "%.0f")) { cfg.DebuffIconSize = dsz; changed = true; }
+        }
+        ImGui.TextDisabled("El color del borde se cambia en «Tipos y colores» (Debuffs de bosses sobre ti).");
+
         Header("Fondo del marco");
         var bg = cfg.OverlayBackground;
         if (ImGui.ColorEdit4("Color de fondo (la barra de abajo es la transparencia; al mínimo, sin fondo)", ref bg, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf)) { cfg.OverlayBackground = bg; changed = true; }

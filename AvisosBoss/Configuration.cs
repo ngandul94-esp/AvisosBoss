@@ -23,6 +23,20 @@ public enum TankbusterMode
     OnlyTanks = 2,    // solo si eres tanque
 }
 
+/// <summary>Cómo se muestran los debuffs de bosses sobre ti.</summary>
+public enum DebuffStyle
+{
+    Icons = 0,   // como en el juego: icono con el tiempo dentro, al lado de los avisos
+    Text = 1,    // como un aviso más, con texto y barra
+}
+
+/// <summary>Dónde van los iconos de debuffs dentro del marco.</summary>
+public enum DebuffPlacement
+{
+    Right = 0,   // a la derecha de los avisos
+    Below = 1,   // debajo de los avisos
+}
+
 /// <summary>A quién se le recuerda la mitigación.</summary>
 public enum MitigationWho
 {
@@ -83,6 +97,11 @@ public class Configuration : IPluginConfiguration
     public float DangerMinCastTime { get; set; } = 1.0f;   // casteos más cortos no dan tiempo a reaccionar
     public bool DangerRepeat { get; set; } = true;         // volver a sonar si sales y vuelves a entrar
     public bool GazeEnabled { get; set; } = true;          // alarma si miras hacia una mirada (gaze)
+
+    // Debuffs de bosses sobre ti
+    public DebuffStyle DebuffStyle { get; set; } = DebuffStyle.Icons;
+    public DebuffPlacement DebuffPlacement { get; set; } = DebuffPlacement.Right;
+    public float DebuffIconSize { get; set; } = 44f;
 
     // Recordatorio de mitigación (se desactiva desmarcando su tipo en "Tipos y colores")
     public float MitigationLead { get; set; } = 5f;        // segundos de antelación

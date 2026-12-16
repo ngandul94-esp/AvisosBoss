@@ -40,6 +40,9 @@ public sealed class FightStat
 /// <summary>Resumen de un combate (o wipe).</summary>
 public sealed record FightSummary(string? Encounter, TimeSpan Duration, List<FightStat> Stats);
 
+/// <summary>Un debuff de boss que tienes encima ahora (para dibujarlo como icono).</summary>
+public readonly record struct DebuffNow(uint StatusId, uint IconId, string Name, float Remaining, int Stacks, Vector4 Color);
+
 /// <summary>Un casteo enemigo visto (pestaña Registro).</summary>
 public sealed record SeenCast(DateTime Time, string Caster, uint ActionId, string ActionName, float CastTime);
 
@@ -61,6 +64,9 @@ public sealed class CastWatcher : IDisposable
     private readonly Dictionary<string, float> maxRemaining = new();
 
     public List<ActiveCallout> Active { get; } = new();
+
+    /// <summary>Debuffs de bosses sobre ti, cuando se muestran como iconos.</summary>
+    public List<DebuffNow> Debuffs { get; } = new();
     public List<SeenCast> Recent { get; } = new();
     public Events Events { get; } = new();
     public LearnedTimelines Learned { get; }
@@ -145,6 +151,7 @@ public sealed class CastWatcher : IDisposable
                 CurrentEncounter = null;
                 DangerNow = false;
                 GazeNow = false;
+                Debuffs.Clear();
                 mitigationAnnounced.Clear();
                 Active.RemoveAll(a => a.Key != null);
                 return;
@@ -187,6 +194,7 @@ public sealed class CastWatcher : IDisposable
 
             // Avisos que duran mientras exista algo: tethers y debuffs sobre ti
             foreach (var a in Active) a.SeenThisFrame = false;
+            Debuffs.Clear();
             if (cfg.Category("tether").Enabled) CheckTethers();
             if (cfg.Category("debuff").Enabled) CheckDebuffs();
             Active.RemoveAll(a => a.Key != null && !a.SeenThisFrame);
@@ -540,8 +548,16 @@ public sealed class CastWatcher : IDisposable
             if (ov?.Hide == true) continue;
 
             var name = row.Value.Name.ExtractText();
-            var text = ov?.Text ?? (st.Param > 1 && row.Value.MaxStacks > 1 ? $"{name} ×{st.Param}" : name);
             var style = cfg.Category("debuff");
+            if (cfg.DebuffStyle == DebuffStyle.Icons)
+            {
+                // Como en el juego: los estados con acumulaciones tienen un icono distinto por cada nivel
+                var stacks = row.Value.MaxStacks > 1 ? (int)st.Param : 0;
+                var icon = row.Value.Icon + (uint)(stacks > 1 ? stacks - 1 : 0);
+                Debuffs.Add(new DebuffNow(st.StatusId, icon, ov?.Text ?? name, st.RemainingTime, stacks, ov?.Color ?? style.Color));
+                continue;
+            }
+            var text = ov?.Text ?? (st.Param > 1 && row.Value.MaxStacks > 1 ? $"{name} ×{st.Param}" : name);
             UpsertPersistent($"status:{st.StatusId}", new Resolved(text, null, null, "debuff", ov?.Color ?? style.Color, ov?.Scale ?? 1f, enc),
                 "Debuff en ti", st.RemainingTime, OnYou, true);
         }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
@@ -53,7 +54,7 @@ public sealed class OverlayWindow : Window
         if (plugin.TestMode) return true; // modo prueba: se ve siempre, para colocarlo
 
         // Fuera del modo prueba, el marco solo aparece cuando hay algo que avisar
-        var hasCallouts = plugin.Watcher.Active.Count > 0 || plugin.Watcher.Next != null || (cfg.DangerShowText && (plugin.Watcher.DangerNow || plugin.Watcher.GazeNow));
+        var hasCallouts = plugin.Watcher.Active.Count > 0 || plugin.Watcher.Next != null || (cfg.DangerShowText && (plugin.Watcher.DangerNow || plugin.Watcher.GazeNow)) || plugin.Watcher.Debuffs.Count > 0;
         if (!hasCallouts) return false;
         if (!cfg.OverlayLocked) return true;
 
@@ -90,9 +91,39 @@ public sealed class OverlayWindow : Window
         BuildLines();
 
         var next = plugin.Watcher.Next;
-
-        // Peligro: estás dentro de un AoE que va a caer
         var danger = cfg.DangerShowText && plugin.Watcher.DangerNow;
+        var gaze = cfg.DangerShowText && plugin.Watcher.GazeNow;
+        var debuffs = plugin.Watcher.Debuffs;
+        if (plugin.TestMode && debuffs.Count == 0 && cfg.DebuffStyle == DebuffStyle.Icons) debuffs = Sample(cfg);
+        var hasText = lines.Count > 0 || next != null || danger || gaze;
+
+        if (!hasText && debuffs.Count == 0)
+        {
+            ImGui.TextDisabled("Modo prueba: aquí saldrán los avisos de los bosses.");
+            ImGui.TextDisabled("Arrástrame donde quieras. Para terminar, escribe /avisos prueba.");
+            return;
+        }
+
+        // Avisos de texto en un bloque; los debuffs, como iconos, a su derecha o debajo
+        if (hasText)
+        {
+            ImGui.BeginGroup();
+            DrawCallouts(cfg, next, danger, gaze);
+            ImGui.EndGroup();
+        }
+        if (debuffs.Count > 0)
+        {
+            if (hasText && cfg.DebuffPlacement == DebuffPlacement.Right) ImGui.SameLine(0, 16 * ImGuiHelpers.GlobalScale);
+            ImGui.BeginGroup();
+            DrawDebuffIcons(cfg, debuffs);
+            ImGui.EndGroup();
+        }
+        ImGui.SetWindowFontScale(1f);
+    }
+
+    private void DrawCallouts(Configuration cfg, NextInfo? next, bool danger, bool gaze)
+    {
+        // Peligro: estás dentro de un AoE que va a caer
         if (danger)
         {
             ImGui.SetWindowFontScale(cfg.OverlayScale * 1.1f);
@@ -103,20 +134,12 @@ public sealed class OverlayWindow : Window
         }
 
         // Mirada: estás mirando hacia algo que no debes mirar
-        var gaze = cfg.DangerShowText && plugin.Watcher.GazeNow;
         if (gaze)
         {
             ImGui.SetWindowFontScale(cfg.OverlayScale * 1.1f);
             var blink = (DateTime.Now.Millisecond / 250) % 2 == 0;
             ImGui.TextColored(blink ? new Vector4(1f, 0.15f, 0.15f, 1f) : new Vector4(1f, 0.85f, 0.2f, 1f), "¡NO LO MIRES! Date la vuelta");
             ImGui.SetWindowFontScale(1f);
-        }
-
-        if (lines.Count == 0 && next == null && !danger && !gaze)
-        {
-            ImGui.TextDisabled("Modo prueba: aquí saldrán los avisos de los bosses.");
-            ImGui.TextDisabled("Arrástrame donde quieras. Para terminar, escribe /avisos prueba.");
-            return;
         }
 
         foreach (var l in lines)
@@ -158,6 +181,58 @@ public sealed class OverlayWindow : Window
             ImGui.TextColored(cfg.Category("next").Color, $"Siguiente: {next.Text} · {when}");
         }
         ImGui.SetWindowFontScale(1f);
+    }
+
+    /// <summary>Debuffs como en la barra de estados del juego: icono con el tiempo dentro, en fila.</summary>
+    private static void DrawDebuffIcons(Configuration cfg, List<DebuffNow> debuffs)
+    {
+        var h = cfg.DebuffIconSize * ImGuiHelpers.GlobalScale;
+        var size = new Vector2(h * 0.75f, h); // los iconos de estado del juego son más altos que anchos
+        var dl = ImGui.GetWindowDrawList();
+        var font = ImGui.GetFont();
+        for (var i = 0; i < debuffs.Count; ++i)
+        {
+            var d = debuffs[i];
+            if (i > 0) ImGui.SameLine(0, 4 * ImGuiHelpers.GlobalScale);
+            var pos = ImGui.GetCursorScreenPos();
+            var tex = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(d.IconId)).GetWrapOrEmpty();
+            ImGui.Image(tex.Handle, size);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip(d.Name);
+
+            // Borde con el color del tipo "debuff"
+            dl.AddRect(pos, pos + size, ImGui.GetColorU32(d.Color), 3f, ImDrawFlags.None, 2f);
+
+            // Tiempo dentro del icono, en la parte de abajo (rojo en los últimos 3 s)
+            if (d.Remaining > 0)
+            {
+                var t = d.Remaining >= 60 ? $"{(int)d.Remaining / 60}m" : d.Remaining >= 10 ? $"{d.Remaining:0}" : $"{d.Remaining:0.0}";
+                var fs = h * 0.36f;
+                var ts = ImGui.CalcTextSize(t) * (fs / ImGui.GetFontSize());
+                var tp = new Vector2(pos.X + (size.X - ts.X) / 2, pos.Y + size.Y - ts.Y - 1);
+                var color = d.Remaining <= 3 ? new Vector4(1f, 0.4f, 0.35f, 1f) : new Vector4(1f, 1f, 1f, 1f);
+                Outlined(dl, font, fs, tp, t, color);
+            }
+        }
+    }
+
+    private static List<DebuffNow>? sample;
+
+    // Debuff de ejemplo para el modo prueba (Doom), para ver dónde queda y de qué tamaño
+    private static List<DebuffNow> Sample(Configuration cfg)
+    {
+        if (sample != null) return sample;
+        var row = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Status>().GetRowOrDefault(910);
+        sample = row == null ? new() : new() { new DebuffNow(910, row.Value.Icon, row.Value.Name.ExtractText(), 8.5f, 0, cfg.Category("debuff").Color) };
+        return sample;
+    }
+
+    private static void Outlined(ImDrawListPtr dl, ImFontPtr font, float size, Vector2 pos, string text, Vector4 color)
+    {
+        var edge = ImGui.GetColorU32(new Vector4(0, 0, 0, 0.95f));
+        for (var dx = -1; dx <= 1; ++dx)
+            for (var dy = -1; dy <= 1; ++dy)
+                if (dx != 0 || dy != 0) dl.AddText(font, size, pos + new Vector2(dx, dy), edge, text);
+        dl.AddText(font, size, pos, ImGui.GetColorU32(color), text);
     }
 
     // Junta los avisos iguales (varios enemigos lanzando lo mismo) y las variantes de la misma mecánica

@@ -20,7 +20,7 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 - **Chuleta del combate**: una ventanita con lo especial del combate en el que estás (qué elige el boss, marcadores, secuencias...). Se abre sola al empezar un combate conocido, o con `/avisos chuleta`.
 - **Resumen al acabar** el combate o el wipe: en qué AoE estabas dentro cuando cayeron y cuáles esquivaste, en una ventana o en el chat (`/avisos resumen`).
 - **Perfiles**: guarda tus ajustes con un nombre y haz que cambien solos según el contenido (mundo abierto, mazmorras, trials, extremes, raids, savage, ultimates...).
-- **Debuffs de bosses sobre ti** (Doom, vulnerabilidades…), con el tiempo que les queda.
+- **Debuffs de bosses sobre ti** (Doom, vulnerabilidades…): como en el juego, el icono del estado con el tiempo dentro, a la derecha o debajo de los avisos (o, si lo prefieres, como un aviso más con texto y barra).
 - **Línea de tiempo aprendida**: en los combates sin línea de tiempo de BossMod (mazmorras, trials normales…), el plugin apunta lo que hace el boss y, desde el segundo intento, avisa de lo siguiente.
 - **Desactivar por combate**: pestaña *Combates* o `/avisos combate` para apagar los avisos de un combate que ya te sabes.
 - Los nombres de las mecánicas con elección salen como en el juego.
