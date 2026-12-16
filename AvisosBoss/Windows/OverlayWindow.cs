@@ -144,53 +144,29 @@ public sealed class OverlayWindow : Window
             ImGui.SetWindowFontScale(1f);
         }
 
-        // En la Deck, como mucho N avisos a la vez: los que van a caer antes
-        var shown = lines;
-        var max = Deck.MaxLines(cfg);
-        if (max > 0 && lines.Count > max)
+        // Avisos que caen a la vez (con menos de X s de diferencia): en una sola línea, «CONO + JUNTA»
+        var rows = new List<List<Line>>();
+        if (cfg.GroupSimultaneous && lines.Count > 1)
         {
-            shown = new List<Line>(lines);
-            shown.Sort((a, b) => a.Remaining.CompareTo(b.Remaining));
-            shown.RemoveRange(max, shown.Count - max);
+            var sorted = new List<Line>(lines);
+            sorted.Sort((a, b) => a.Remaining.CompareTo(b.Remaining));
+            foreach (var l in sorted)
+            {
+                if (rows.Count > 0 && l.Remaining - rows[^1][0].Remaining <= cfg.GroupSeconds) rows[^1].Add(l);
+                else rows.Add(new List<Line> { l });
+            }
         }
-        foreach (var l in shown)
-        {
-            var text = l.Label != null ? $"► {l.Label}: {string.Join(" / ", l.Values)}" : l.Text;
-            if (Deck.ShortTexts(cfg)) text = l.Label != null ? string.Join(" / ", l.Values).ToUpperInvariant() : ShortText.Of(text);
-            ImGui.SetWindowFontScale(Deck.Scale(cfg) * l.Scale);
-            if (cfg.ShowActionIcons && l.IconId != 0)
-            {
-                var hgt = ImGui.GetTextLineHeight();
-                var tex = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(l.IconId)).GetWrapOrEmpty();
-                ImGui.Image(tex.Handle, new Vector2(hgt, hgt));
-                ImGui.SameLine();
-            }
-            ImGui.TextColored(l.Color, text);
-            // A quién apunta: "¡SOBRE TI!" en rojo, o el nombre de quien lo recibe
-            if (l.OnMe)
-            {
-                ImGui.SameLine();
-                ImGui.TextColored(new Vector4(1f, 0.3f, 0.3f, 1f), "· " + CastWatcher.OnYou);
-            }
-            else if (l.Others.Count > 0)
-            {
-                ImGui.SameLine();
-                var who = l.Others.Count <= 2 ? string.Join(", ", l.Others) : $"{l.Others[0]} y {l.Others.Count - 1} más";
-                ImGui.TextColored(new Vector4(0.85f, 0.85f, 0.85f, 1f), "· " + who);
-            }
+        else foreach (var l in lines) rows.Add(new List<Line> { l });
 
-            if (cfg.ShowCastBar)
-            {
-                ImGui.SetWindowFontScale(1f);
-                var size = new Vector2(cfg.BarWidth * ImGuiHelpers.GlobalScale, cfg.BarHeight > 0 ? cfg.BarHeight * ImGuiHelpers.GlobalScale : 0);
-                using (ImRaii.PushColor(ImGuiCol.PlotHistogram, cfg.BarUseCalloutColor ? l.Color : cfg.BarFillColor)
-                           .Push(ImGuiCol.FrameBg, cfg.BarBackground)
-                           .Push(ImGuiCol.Text, cfg.BarTextColor))
-                {
-                    ImGui.ProgressBar(l.Fraction, size, $"{l.ActionName}  {l.Remaining:0.0} s");
-                }
-            }
+        // En la Deck, como mucho N avisos a la vez: los que van a caer antes
+        var max = Deck.MaxLines(cfg);
+        if (max > 0 && rows.Count > max)
+        {
+            rows.Sort((a, b) => a[0].Remaining.CompareTo(b[0].Remaining));
+            rows.RemoveRange(max, rows.Count - max);
         }
+
+        foreach (var row in rows) DrawRow(cfg, row);
 
         if (next != null)
         {
@@ -200,6 +176,74 @@ public sealed class OverlayWindow : Window
             ImGui.TextColored(cfg.Category("next").Color, Deck.ShortTexts(cfg) ? $"Luego: {ShortText.Of(next.Text)} · {when}" : $"Siguiente: {next.Text} · {when}");
         }
         ImGui.SetWindowFontScale(1f);
+    }
+
+    private static string TextOf(Configuration cfg, Line l)
+    {
+        var text = l.Label != null ? $"► {l.Label}: {string.Join(" / ", l.Values)}" : l.Text;
+        if (Deck.ShortTexts(cfg)) text = l.Label != null ? string.Join(" / ", l.Values).ToUpperInvariant() : ShortText.Of(text);
+        return text;
+    }
+
+    /// <summary>Una línea del marco: un aviso, o varios que caen a la vez separados por «+».</summary>
+    private static void DrawRow(Configuration cfg, List<Line> row)
+    {
+        var scale = 0f;
+        foreach (var l in row) scale = Math.Max(scale, l.Scale);
+        ImGui.SetWindowFontScale(Deck.Scale(cfg) * scale);
+
+        var onMe = false;
+        var others = new List<string>();
+        for (var i = 0; i < row.Count; ++i)
+        {
+            var l = row[i];
+            if (i > 0)
+            {
+                ImGui.SameLine();
+                ImGui.TextColored(new Vector4(1f, 1f, 1f, 0.9f), "+");
+                ImGui.SameLine();
+            }
+            if (cfg.ShowActionIcons && l.IconId != 0)
+            {
+                var hgt = ImGui.GetTextLineHeight();
+                var tex = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(l.IconId)).GetWrapOrEmpty();
+                ImGui.Image(tex.Handle, new Vector2(hgt, hgt));
+                ImGui.SameLine();
+            }
+            ImGui.TextColored(l.Color, TextOf(cfg, l));
+            onMe |= l.OnMe;
+            foreach (var o in l.Others) if (!others.Contains(o)) others.Add(o);
+        }
+
+        // A quién apunta: "¡SOBRE TI!" en rojo, o el nombre de quien lo recibe
+        if (onMe)
+        {
+            ImGui.SameLine();
+            ImGui.TextColored(new Vector4(1f, 0.3f, 0.3f, 1f), "· " + CastWatcher.OnYou);
+        }
+        else if (others.Count > 0)
+        {
+            ImGui.SameLine();
+            var who = others.Count <= 2 ? string.Join(", ", others) : $"{others[0]} y {others.Count - 1} más";
+            ImGui.TextColored(new Vector4(0.85f, 0.85f, 0.85f, 1f), "· " + who);
+        }
+
+        if (cfg.ShowCastBar)
+        {
+            // Una sola barra: la del que cae el último
+            var last = row[0];
+            foreach (var l in row) if (l.Remaining > last.Remaining) last = l;
+            var names = new List<string>();
+            foreach (var l in row) if (!names.Contains(l.ActionName)) names.Add(l.ActionName);
+            ImGui.SetWindowFontScale(1f);
+            var size = new Vector2(cfg.BarWidth * ImGuiHelpers.GlobalScale, cfg.BarHeight > 0 ? cfg.BarHeight * ImGuiHelpers.GlobalScale : 0);
+            using (ImRaii.PushColor(ImGuiCol.PlotHistogram, cfg.BarUseCalloutColor ? row[0].Color : cfg.BarFillColor)
+                       .Push(ImGuiCol.FrameBg, cfg.BarBackground)
+                       .Push(ImGuiCol.Text, cfg.BarTextColor))
+            {
+                ImGui.ProgressBar(last.Fraction, size, $"{string.Join(" + ", names)}  {last.Remaining:0.0} s");
+            }
+        }
     }
 
     /// <summary>Debuffs como en la barra de estados del juego: icono con el tiempo dentro, en fila.</summary>

@@ -77,7 +77,9 @@ public class Configuration : IPluginConfiguration
     public bool Enabled { get; set; } = true;
     public bool ShowInServerBar { get; set; } = true;
     public bool ShowActionIcons { get; set; } = true;      // icono de la habilidad delante del aviso
-    public bool ShortTexts { get; set; } = false;          // solo la palabra clave («CONO», «JUNTA»...)
+    public bool ShortTexts { get; set; } = false;
+    public bool GroupSimultaneous { get; set; } = true;   // avisos que caen a la vez, en una sola línea
+    public float GroupSeconds { get; set; } = 1.0f;          // solo la palabra clave («CONO», «JUNTA»...)
     public bool TrackDeaths { get; set; } = true;          // apuntar con qué mueres
 
     // Steam Deck: se aplica solo allí, encima de los ajustes y perfiles

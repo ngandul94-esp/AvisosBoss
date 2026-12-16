@@ -261,6 +261,14 @@ public sealed class MainWindow : Window
         ImGui.SetNextItemWidth(220);
         if (ImGui.SliderFloat("Tamaño del texto", ref scale, 1f, 5f, "%.1fx")) { cfg.OverlayScale = scale; changed = true; }
         changed |= Check("Textos cortos: solo la palabra clave («CONO», «JUNTA», «REPARTE»...)", cfg.ShortTexts, v => cfg.ShortTexts = v);
+        changed |= Check("Juntar en una línea los avisos que caen a la vez («CONO + JUNTA»)", cfg.GroupSimultaneous, v => cfg.GroupSimultaneous = v);
+        if (cfg.GroupSimultaneous)
+        {
+            using var indent = ImRaii.PushIndent(20f, true);
+            var gs = cfg.GroupSeconds;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Se juntan si caen con menos de", ref gs, 0.2f, 3f, "%.1f s de diferencia")) { cfg.GroupSeconds = gs; changed = true; }
+        }
         var linger = cfg.LingerSeconds;
         ImGui.SetNextItemWidth(220);
         if (ImGui.SliderFloat("Segundos visibles tras el casteo", ref linger, 0f, 5f, "%.1f s")) { cfg.LingerSeconds = linger; changed = true; }
