@@ -38,6 +38,10 @@ public sealed class Timelines
     private int currentTl = -1;
     private int currentEv = -1;
 
+    // Último punto conocido de la línea de tiempo: en qué paso estamos y cuándo ocurrió
+    private int anchorEv = -1;
+    private DateTime anchorAt;
+
     public int Count => timelines.Count;
 
     /// <summary>Combates con línea de tiempo (clave "Expansión · Tipo · Combate") y su número de pasos con habilidad.</summary>
@@ -86,7 +90,31 @@ public sealed class Timelines
     {
         currentTl = -1;
         currentEv = -1;
+        anchorEv = -1;
     }
+
+    /// <summary>
+    /// Pasos que vienen a continuación, con los segundos que faltan para cada uno (calculados desde el último
+    /// casteo reconocido). Sirve para avisar con antelación, por ejemplo de la mitigación.
+    /// </summary>
+    public IEnumerable<(TimelineEvent Event, int Index, float In)> Upcoming(float maxAhead)
+    {
+        if (currentTl < 0 || anchorEv < 0) yield break;
+        var tl = timelines[currentTl];
+        var here = tl.Events[anchorEv];
+        var elapsed = (float)(DateTime.Now - anchorAt).TotalSeconds;
+        for (var i = anchorEv + 1; i < tl.Events.Count; ++i)
+        {
+            var e = tl.Events[i];
+            var inSecs = e.T - here.T - elapsed;
+            if (inSecs > maxAhead) yield break;
+            if (inSecs < -1f) continue;
+            yield return (e, i, inSecs);
+        }
+    }
+
+    /// <summary>Identificador del paso (combate + índice), para no avisar dos veces de lo mismo.</summary>
+    public string StepKey(int index) => currentTl >= 0 ? $"{currentTl}:{index}" : "";
 
     /// <summary>
     /// Se llama cuando un enemigo empieza a lanzar una habilidad. Devuelve el siguiente paso con habilidad
@@ -112,6 +140,8 @@ public sealed class Timelines
 
         currentTl = best.Value.Tl;
         currentEv = best.Value.Ev + 1;
+        anchorEv = best.Value.Ev;
+        anchorAt = DateTime.Now;
 
         var tl = timelines[currentTl];
         var here = tl.Events[best.Value.Ev];

@@ -23,6 +23,30 @@ public enum TankbusterMode
     OnlyTanks = 2,    // solo si eres tanque
 }
 
+/// <summary>A quién se le recuerda la mitigación.</summary>
+public enum MitigationWho
+{
+    TanksAndHealers = 0, // raidwides: tanques y healers; tankbusters: tanques
+    OnlyTanks = 1,
+    Everyone = 2,
+}
+
+/// <summary>Qué hacer al acabar un combate con el resumen.</summary>
+public enum SummaryMode
+{
+    Window = 0,
+    Chat = 1,
+    Off = 2,
+}
+
+/// <summary>Un perfil: una copia guardada de los ajustes.</summary>
+[Serializable]
+public class Profile
+{
+    public string Name { get; set; } = "";
+    public string Json { get; set; } = "";
+}
+
 [Serializable]
 public class CategoryStyle
 {
@@ -47,6 +71,7 @@ public class Configuration : IPluginConfiguration
     public bool ShowUnknownMarkers { get; set; } = false;  // marcadores sin nombre conocido ("Marcador 123")
     public float MarkerSeconds { get; set; } = 5f;         // cuánto se ve un aviso de marcador
     public bool UseLearnedTimelines { get; set; } = true;  // "Siguiente" con lo aprendido en combates sin línea de tiempo
+    [System.Text.Json.Serialization.JsonIgnore] // no se copia en los perfiles
     public HashSet<string> DisabledEncounters { get; set; } = new();
 
     // Peligro: estás dentro de un AoE que va a caer
@@ -57,6 +82,23 @@ public class Configuration : IPluginConfiguration
     public bool DangerShowText { get; set; } = true;       // "¡ESTÁS DENTRO DEL AoE!" en el marco
     public float DangerMinCastTime { get; set; } = 1.0f;   // casteos más cortos no dan tiempo a reaccionar
     public bool DangerRepeat { get; set; } = true;         // volver a sonar si sales y vuelves a entrar
+    public bool GazeEnabled { get; set; } = true;          // alarma si miras hacia una mirada (gaze)
+
+    // Recordatorio de mitigación (se desactiva desmarcando su tipo en "Tipos y colores")
+    public float MitigationLead { get; set; } = 5f;        // segundos de antelación
+    public MitigationWho MitigationWho { get; set; } = MitigationWho.TanksAndHealers;
+
+    // Chuleta del combate y resumen
+    public bool CheatSheetAuto { get; set; } = true;       // abrir la chuleta al entrar en un combate conocido
+    public SummaryMode SummaryMode { get; set; } = SummaryMode.Window;
+
+    // Perfiles
+    [System.Text.Json.Serialization.JsonIgnore] // no se copia en los perfiles
+    public List<Profile> Profiles { get; set; } = new();
+    [System.Text.Json.Serialization.JsonIgnore] // no se copia en los perfiles
+    public Dictionary<string, string> ProfileRules { get; set; } = new(); // tipo de contenido -> perfil
+    [System.Text.Json.Serialization.JsonIgnore] // no se copia en los perfiles
+    public string ActiveProfile { get; set; } = "";
 
     // Overlay
     public bool ShowOverlay { get; set; } = true;
@@ -130,6 +172,7 @@ public class Configuration : IPluginConfiguration
         ("tether", "Tethers (uniones)", new(0.55f, 1f, 0.85f, 1f)),
         ("debuff", "Debuffs de bosses sobre ti (Doom...)", new(1f, 0.35f, 0.55f, 1f)),
         ("next", "Siguiente mecánica (según la línea de tiempo del combate)", new(0.65f, 0.8f, 1f, 1f)),
+        ("mitigation", "Recordatorio de mitigación (antes de raidwides y tankbusters)", new(0.5f, 0.9f, 1f, 1f)),
     ];
 
     public CategoryStyle Category(string id)

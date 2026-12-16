@@ -1,0 +1,90 @@
+using System.Collections.Generic;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface.Windowing;
+
+namespace AvisosBoss.Windows;
+
+/// <summary>Chuleta del combate actual: lo que tiene de especial, para tenerlo a mano durante el pull.</summary>
+public sealed class CheatSheetWindow : Window
+{
+    private readonly Plugin plugin;
+    public string? Encounter;      // si es null, se usa el combate actual
+
+    public CheatSheetWindow(Plugin plugin) : base("Chuleta del combate##chuleta", ImGuiWindowFlags.NoCollapse)
+    {
+        this.plugin = plugin;
+        Size = new Vector2(420, 360);
+        SizeCondition = ImGuiCond.FirstUseEver;
+        BgAlpha = 0.85f;
+    }
+
+    public override void Draw()
+    {
+        var cfg = plugin.Configuration;
+        var key = Encounter ?? plugin.Watcher.CurrentEncounter;
+        if (key == null)
+        {
+            ImGui.TextWrapped("Todavía no sé en qué combate estás. La chuleta se rellenará en cuanto el boss lance su primera habilidad conocida.");
+            return;
+        }
+
+        EncounterInfo? info = null;
+        foreach (var e in EncounterCatalog.All(plugin.Watcher)) if (e.Key == key) { info = e; break; }
+        if (info == null)
+        {
+            ImGui.TextWrapped($"No hay datos de este combate ({key}).");
+            return;
+        }
+
+        ImGui.TextColored(new Vector4(1f, 0.8f, 0.4f, 1f), info.Title);
+        ImGui.TextDisabled($"{EncounterCatalog.ExpansionName(info.Expansion)} · {EncounterCatalog.CategoryName(info.Category)}");
+        ImGui.Separator();
+        DrawDetails(info, cfg);
+
+        ImGui.Spacing();
+        var auto = cfg.CheatSheetAuto;
+        if (ImGui.Checkbox("Abrirla sola al empezar un combate conocido", ref auto)) { cfg.CheatSheetAuto = auto; cfg.Save(); }
+    }
+
+    /// <summary>Lo especial de un combate (se usa aquí y en la pestaña Combates).</summary>
+    public static void DrawDetails(EncounterInfo e, Configuration cfg)
+    {
+        if (e.TimelineSteps > 0) ImGui.TextUnformatted($"Línea de tiempo de BossMod: {e.TimelineSteps} pasos (avisa de lo «Siguiente»).");
+        else ImGui.TextDisabled("Sin línea de tiempo de BossMod: el plugin la aprenderá de tus intentos.");
+
+        if (e.Choices.Count > 0)
+        {
+            ImGui.TextColored(cfg.Category("variant").Color, $"Mecánicas en las que el boss elige ({e.Choices.Count}):");
+            using var ind = ImRaii.PushIndent(14f, true);
+            foreach (var c in e.Choices) ImGui.TextWrapped(c);
+        }
+        if (e.Sequences > 0)
+        {
+            ImGui.TextColored(cfg.Category("aoe").Color, $"Habilidades que encadenan golpes ({e.Sequences}):");
+            using var ind = ImRaii.PushIndent(14f, true);
+            foreach (var c in e.SequenceExamples) ImGui.TextWrapped(c);
+        }
+        if (e.Markers.Count > 0)
+        {
+            ImGui.TextColored(cfg.Category("marker").Color, "Marcadores:");
+            ImGui.SameLine();
+            ImGui.TextWrapped(string.Join(" · ", e.Markers));
+        }
+        if (e.Tethers.Count > 0)
+        {
+            ImGui.TextColored(cfg.Category("tether").Color, "Tethers:");
+            ImGui.SameLine();
+            ImGui.TextWrapped(string.Join(" · ", e.Tethers));
+        }
+        if (e.Debuffs.Count > 0)
+        {
+            var names = new List<string>();
+            foreach (var d in e.Debuffs) { var n = EncounterCatalog.StatusName(d); if (!names.Contains(n)) names.Add(n); }
+            ImGui.TextColored(cfg.Category("debuff").Color, "Estados del combate:");
+            ImGui.SameLine();
+            ImGui.TextWrapped(string.Join(" · ", names));
+        }
+    }
+}

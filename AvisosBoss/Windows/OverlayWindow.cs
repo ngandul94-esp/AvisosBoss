@@ -53,7 +53,7 @@ public sealed class OverlayWindow : Window
         if (plugin.TestMode) return true; // modo prueba: se ve siempre, para colocarlo
 
         // Fuera del modo prueba, el marco solo aparece cuando hay algo que avisar
-        var hasCallouts = plugin.Watcher.Active.Count > 0 || plugin.Watcher.Next != null || (cfg.DangerShowText && plugin.Watcher.DangerNow);
+        var hasCallouts = plugin.Watcher.Active.Count > 0 || plugin.Watcher.Next != null || (cfg.DangerShowText && (plugin.Watcher.DangerNow || plugin.Watcher.GazeNow));
         if (!hasCallouts) return false;
         if (!cfg.OverlayLocked) return true;
 
@@ -102,7 +102,17 @@ public sealed class OverlayWindow : Window
             ImGui.SetWindowFontScale(1f);
         }
 
-        if (lines.Count == 0 && next == null && !danger)
+        // Mirada: estás mirando hacia algo que no debes mirar
+        var gaze = cfg.DangerShowText && plugin.Watcher.GazeNow;
+        if (gaze)
+        {
+            ImGui.SetWindowFontScale(cfg.OverlayScale * 1.1f);
+            var blink = (DateTime.Now.Millisecond / 250) % 2 == 0;
+            ImGui.TextColored(blink ? new Vector4(1f, 0.15f, 0.15f, 1f) : new Vector4(1f, 0.85f, 0.2f, 1f), "¡NO LO MIRES! Date la vuelta");
+            ImGui.SetWindowFontScale(1f);
+        }
+
+        if (lines.Count == 0 && next == null && !danger && !gaze)
         {
             ImGui.TextDisabled("Modo prueba: aquí saldrán los avisos de los bosses.");
             ImGui.TextDisabled("Arrástrame donde quieras. Para terminar, escribe /avisos prueba.");

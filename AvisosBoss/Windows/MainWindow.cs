@@ -48,6 +48,7 @@ public sealed class MainWindow : Window
         Tab("Sonido y mensajes", DrawSound);
         Tab("Personalizar avisos", DrawBrowser);
         Tab("Combates", DrawEncounters);
+        Tab("Perfiles", DrawProfiles);
         Tab("Registro", DrawLog);
     }
 
@@ -105,6 +106,7 @@ public sealed class MainWindow : Window
             changed |= Check("Decir «¡Sal!» con la voz (pestaña Sonido y mensajes)", cfg.DangerVoice, v => cfg.DangerVoice = v);
             changed |= Check("Mostrar «¡ESTÁS DENTRO DEL AoE!» en el marco", cfg.DangerShowText, v => cfg.DangerShowText = v);
             changed |= Check("Volver a sonar si salgo y vuelvo a entrar", cfg.DangerRepeat, v => cfg.DangerRepeat = v);
+            changed |= Check("Avisar también si miro hacia una mirada (gaze): «¡NO LO MIRES! Date la vuelta»", cfg.GazeEnabled, v => cfg.GazeEnabled = v);
             var dmin = cfg.DangerMinCastTime;
             ImGui.SetNextItemWidth(220);
             if (ImGui.SliderFloat("Solo casteos de al menos", ref dmin, 0f, 5f, "%.1f s")) { cfg.DangerMinCastTime = dmin; changed = true; }
@@ -131,6 +133,35 @@ public sealed class MainWindow : Window
             ImGui.SameLine();
             if (ImGui.SmallButton("Olvidar la de esta zona")) plugin.Watcher.Learned.Forget(CastWatcher.ZoneKey);
         }
+
+        Header("Recordatorio de mitigación");
+        ImGui.TextWrapped("En los combates con línea de tiempo, avisa unos segundos antes de un raidwide o un tankbuster para que prepares la mitigación.");
+        var mit = cfg.Category("mitigation");
+        var mitOn = mit.Enabled;
+        if (ImGui.Checkbox("Recordarme la mitigación", ref mitOn)) { mit.Enabled = mitOn; changed = true; }
+        using (ImRaii.Disabled(!mit.Enabled))
+        {
+            using var indent = ImRaii.PushIndent(20f, true);
+            var lead = cfg.MitigationLead;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Con cuánta antelación", ref lead, 2f, 15f, "%.0f s")) { cfg.MitigationLead = lead; changed = true; }
+            if (ImGui.RadioButton("Tanques y healers (los tankbusters, solo a tanques)", cfg.MitigationWho == MitigationWho.TanksAndHealers)) { cfg.MitigationWho = MitigationWho.TanksAndHealers; changed = true; }
+            if (ImGui.RadioButton("Solo tanques", cfg.MitigationWho == MitigationWho.OnlyTanks)) { cfg.MitigationWho = MitigationWho.OnlyTanks; changed = true; }
+            if (ImGui.RadioButton("Todos los roles", cfg.MitigationWho == MitigationWho.Everyone)) { cfg.MitigationWho = MitigationWho.Everyone; changed = true; }
+        }
+
+        Header("Para aprender los combates");
+        changed |= Check("Abrir la chuleta del combate al empezar uno conocido", cfg.CheatSheetAuto, v => cfg.CheatSheetAuto = v);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Abrir chuleta")) { plugin.CheatSheet.Encounter = null; plugin.CheatSheet.IsOpen = true; }
+        ImGui.TextUnformatted("Al acabar un combate o un wipe, resumen de los AoE que te pillaron:");
+        if (ImGui.RadioButton("En una ventana", cfg.SummaryMode == SummaryMode.Window)) { cfg.SummaryMode = SummaryMode.Window; changed = true; }
+        ImGui.SameLine();
+        if (ImGui.RadioButton("En el chat", cfg.SummaryMode == SummaryMode.Chat)) { cfg.SummaryMode = SummaryMode.Chat; changed = true; }
+        ImGui.SameLine();
+        if (ImGui.RadioButton("No mostrarlo", cfg.SummaryMode == SummaryMode.Off)) { cfg.SummaryMode = SummaryMode.Off; changed = true; }
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Ver el último")) plugin.Summary.IsOpen = true;
 
         Save(changed);
     }
@@ -510,41 +541,13 @@ public sealed class MainWindow : Window
         ImGui.TextDisabled(Badges(e));
         if (!node) return;
 
-        if (e.TimelineSteps > 0) ImGui.TextUnformatted($"Línea de tiempo de BossMod: {e.TimelineSteps} pasos (avisa de lo «Siguiente»).");
-        else ImGui.TextDisabled("Sin línea de tiempo de BossMod: el plugin la aprenderá de tus intentos.");
-
-        if (e.Choices.Count > 0)
+        CheatSheetWindow.DrawDetails(e, cfg);
+        if (ImGui.SmallButton("Abrir como chuleta"))
         {
-            ImGui.TextColored(cfg.Category("variant").Color, $"Mecánicas en las que el boss elige ({e.Choices.Count}):");
-            using var ind = ImRaii.PushIndent(14f, true);
-            foreach (var c in e.Choices) ImGui.TextWrapped(c);
+            plugin.CheatSheet.Encounter = e.Key;
+            plugin.CheatSheet.IsOpen = true;
         }
-        if (e.Sequences > 0)
-        {
-            ImGui.TextColored(cfg.Category("aoe").Color, $"Habilidades que encadenan golpes ({e.Sequences}):");
-            using var ind = ImRaii.PushIndent(14f, true);
-            foreach (var c in e.SequenceExamples) ImGui.TextWrapped(c);
-        }
-        if (e.Markers.Count > 0)
-        {
-            ImGui.TextColored(cfg.Category("marker").Color, "Marcadores:");
-            ImGui.SameLine();
-            ImGui.TextWrapped(string.Join(" · ", e.Markers));
-        }
-        if (e.Tethers.Count > 0)
-        {
-            ImGui.TextColored(cfg.Category("tether").Color, "Tethers:");
-            ImGui.SameLine();
-            ImGui.TextWrapped(string.Join(" · ", e.Tethers));
-        }
-        if (e.Debuffs.Count > 0)
-        {
-            var names = new List<string>();
-            foreach (var d in e.Debuffs) { var n = EncounterCatalog.StatusName(d); if (!names.Contains(n)) names.Add(n); }
-            ImGui.TextColored(cfg.Category("debuff").Color, "Estados del combate:");
-            ImGui.SameLine();
-            ImGui.TextWrapped(string.Join(" · ", names));
-        }
+        ImGui.SameLine();
         if (ImGui.SmallButton("Ver y personalizar sus avisos"))
         {
             var parts = e.Key.Split(" · ");
@@ -573,6 +576,75 @@ public sealed class MainWindow : Window
     {
         foreach (var e in list) if (e.Key == key) return e.Title;
         return EncounterInfo.Pretty(key);
+    }
+
+    // ================= Perfiles =================
+
+    private string newProfileName = "";
+
+    private void DrawProfiles()
+    {
+        var cfg = plugin.Configuration;
+        ImGui.TextWrapped("Un perfil es una copia de todos tus ajustes (qué avisar, colores, tamaños, sonidos...). Puedes tener varios, por ejemplo uno discreto para mazmorras y otro con todo para savage, y hacer que cambien solos según el contenido. Los combates desactivados son comunes a todos los perfiles.");
+        ImGui.Spacing();
+        ImGui.TextColored(new Vector4(1f, 0.8f, 0.4f, 1f), cfg.ActiveProfile.Length > 0 ? $"Perfil en uso: {cfg.ActiveProfile}" : "Perfil en uso: ninguno (ajustes sueltos)");
+
+        Header("Guardar los ajustes actuales");
+        ImGui.SetNextItemWidth(220);
+        ImGui.InputTextWithHint("##newprofile", "Nombre (p. ej. Savage)", ref newProfileName, 40);
+        ImGui.SameLine();
+        using (ImRaii.Disabled(newProfileName.Trim().Length == 0))
+        {
+            if (ImGui.Button("Guardar como perfil"))
+            {
+                var name = newProfileName.Trim();
+                var existing = cfg.Profiles.Find(p => p.Name == name);
+                if (existing != null) existing.Json = Profiles.Snapshot(cfg);
+                else cfg.Profiles.Add(new Profile { Name = name, Json = Profiles.Snapshot(cfg) });
+                cfg.ActiveProfile = name;
+                newProfileName = "";
+                cfg.Save();
+            }
+        }
+
+        Header("Mis perfiles");
+        if (cfg.Profiles.Count == 0) ImGui.TextDisabled("Todavía no tienes perfiles. Ajusta el plugin a tu gusto y guárdalo arriba con un nombre.");
+        Profile? remove = null;
+        foreach (var p in cfg.Profiles)
+        {
+            using var id = ImRaii.PushId(p.Name);
+            ImGui.TextUnformatted(p.Name == cfg.ActiveProfile ? $"{p.Name}  (en uso)" : p.Name);
+            ImGui.SameLine(220);
+            if (ImGui.SmallButton("Aplicar")) Profiles.Apply(cfg, p);
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Guardar aquí los ajustes actuales")) { p.Json = Profiles.Snapshot(cfg); cfg.ActiveProfile = p.Name; cfg.Save(); }
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Borrar") && ImGui.GetIO().KeyCtrl) remove = p;
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip("Mantén Ctrl y pulsa");
+        }
+        if (remove != null)
+        {
+            cfg.Profiles.Remove(remove);
+            foreach (var k in new List<string>(cfg.ProfileRules.Keys)) if (cfg.ProfileRules[k] == remove.Name) cfg.ProfileRules.Remove(k);
+            if (cfg.ActiveProfile == remove.Name) cfg.ActiveProfile = "";
+            cfg.Save();
+        }
+
+        Header("Cambiar de perfil automáticamente");
+        ImGui.TextDisabled($"Al entrar en una zona se aplica el perfil de su tipo de contenido. Ahora estás en: {Profiles.KindLabel(Profiles.CurrentKind())}.");
+        foreach (var (kind, label) in Profiles.ContentKinds)
+        {
+            using var id = ImRaii.PushId(kind);
+            cfg.ProfileRules.TryGetValue(kind, out var current);
+            ImGui.TextUnformatted(label);
+            ImGui.SameLine(220);
+            ImGui.SetNextItemWidth(200);
+            using var combo = ImRaii.Combo("##rule", string.IsNullOrEmpty(current) ? "(no cambiar)" : current);
+            if (!combo) continue;
+            if (ImGui.Selectable("(no cambiar)", string.IsNullOrEmpty(current))) { cfg.ProfileRules.Remove(kind); cfg.Save(); }
+            foreach (var p in cfg.Profiles)
+                if (ImGui.Selectable(p.Name, p.Name == current)) { cfg.ProfileRules[kind] = p.Name; cfg.Save(); }
+        }
     }
 
     // ================= Registro =================

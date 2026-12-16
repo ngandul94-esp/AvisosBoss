@@ -29,6 +29,17 @@ public sealed class ActiveCallout
     public bool SeenThisFrame;
 }
 
+/// <summary>Una habilidad en el resumen del combate.</summary>
+public sealed class FightStat
+{
+    public string Name = "";
+    public int Inside;  // estabas dentro cuando cayó
+    public int Dodged;  // estabas fuera cuando cayó
+}
+
+/// <summary>Resumen de un combate (o wipe).</summary>
+public sealed record FightSummary(string? Encounter, TimeSpan Duration, List<FightStat> Stats);
+
 /// <summary>Un casteo enemigo visto (pestaña Registro).</summary>
 public sealed record SeenCast(DateTime Time, string Caster, uint ActionId, string ActionName, float CastTime);
 
@@ -62,6 +73,22 @@ public sealed class CastWatcher : IDisposable
     private readonly Dictionary<(ulong, uint), bool> insideBefore = new();
     private readonly HashSet<(ulong, uint)> dangerSeen = new();
     private DateTime lastDangerSound;
+
+    // Mitigación
+    private readonly HashSet<string> mitigationAnnounced = new();
+
+    // Miradas
+    private readonly HashSet<(ulong, uint)> gazeSeen = new();
+    public bool GazeNow { get; private set; }
+
+    // Resumen del combate: por habilidad, veces que estabas dentro al caer y veces que la esquivaste
+    private readonly Dictionary<(ulong, uint), (uint Aid, string Name)> evaluated = new();
+    public readonly Dictionary<uint, FightStat> FightStats = new();
+    private bool fightActive;
+    private DateTime fightStart;
+    private DateTime lastInCombat;
+    public FightSummary? LastSummary { get; private set; }
+    public event Action<FightSummary>? FightEnded;
 
     /// <summary>¿Estás ahora dentro de un AoE que se está casteando? Y cuánto le falta al más próximo.</summary>
     public bool DangerNow { get; private set; }
@@ -117,12 +144,16 @@ public sealed class CastWatcher : IDisposable
                 Next = null;
                 CurrentEncounter = null;
                 DangerNow = false;
+                GazeNow = false;
+                mitigationAnnounced.Clear();
                 Active.RemoveAll(a => a.Key != null);
                 return;
             }
 
+            TrackFight();
             castingNow.Clear();
             DangerNow = false;
+            GazeNow = false;
             DangerRemaining = float.MaxValue;
             var me = Plugin.ObjectTable.LocalPlayer;
             foreach (var obj in Plugin.ObjectTable)
@@ -134,10 +165,25 @@ public sealed class CastWatcher : IDisposable
                 castingNow.Add(key);
                 if (announced.Add(key)) OnCastStarted(npc);
                 if (cfg.DangerEnabled && me != null) CheckDanger(npc, key, me.Position);
+                if (cfg.GazeEnabled && me != null) CheckGaze(npc, key, me);
             }
             announced.IntersectWith(castingNow);
             dangerSeen.IntersectWith(castingNow);
-            foreach (var k in new List<(ulong, uint)>(insideBefore.Keys)) if (!castingNow.Contains(k)) insideBefore.Remove(k);
+            gazeSeen.IntersectWith(castingNow);
+            // Casteos que acaban de terminar: ¿estabas dentro cuando cayó?
+            foreach (var k in new List<(ulong, uint)>(insideBefore.Keys))
+            {
+                if (castingNow.Contains(k)) continue;
+                if (fightActive && evaluated.TryGetValue(k, out var ev))
+                {
+                    if (!FightStats.TryGetValue(ev.Aid, out var st)) FightStats[ev.Aid] = st = new FightStat { Name = ev.Name };
+                    if (insideBefore[k]) st.Inside++; else st.Dodged++;
+                }
+                insideBefore.Remove(k);
+                evaluated.Remove(k);
+            }
+
+            if (cfg.Category("mitigation").Enabled) CheckMitigation();
 
             // Avisos que duran mientras exista algo: tethers y debuffs sobre ti
             foreach (var a in Active) a.SeenThisFrame = false;
@@ -314,6 +360,7 @@ public sealed class CastWatcher : IDisposable
         var hit = DangerZones.Hits(npc, me);
         if (hit == null) return;
         var inside = hit.Value;
+        evaluated[key] = (npc.CastActionId, GetActionName(npc.CastActionId));
         var wasInside = insideBefore.TryGetValue(key, out var w) && w;
         insideBefore[key] = inside;
         if (!inside) return;
@@ -328,6 +375,84 @@ public sealed class CastWatcher : IDisposable
         if ((now - lastDangerSound).TotalSeconds < 1.0) return; // varios AoE a la vez: un solo aviso
         lastDangerSound = now;
         PlayDanger();
+    }
+
+    // ================= Miradas =================
+
+    private void CheckGaze(IBattleNpc npc, (ulong, uint) key, IGameObject me)
+    {
+        if (!Database.Shapes.TryGetValue(npc.CastActionId, out var s) || !s.Text.StartsWith("Mirada", StringComparison.Ordinal)) return;
+        if (plugin.Configuration.DisabledEncounters.Contains(s.Note)) return;
+        if (npc.TotalCastTime - npc.CurrentCastTime < 0.2f) return;
+        if (!DangerZones.IsLookingAt(npc, me)) return;
+        GazeNow = true;
+        if (gazeSeen.Add(key) && (DateTime.Now - lastDangerSound).TotalSeconds >= 1.0)
+        {
+            lastDangerSound = DateTime.Now;
+            PlayDanger();
+        }
+    }
+
+    // ================= Mitigación =================
+
+    private void CheckMitigation()
+    {
+        var cfg = plugin.Configuration;
+        var role = Role;
+        foreach (var (ev, index, inSecs) in Timelines.Upcoming(cfg.MitigationLead))
+        {
+            if (inSecs <= 0.3f) continue;
+            string? kind = null;
+            foreach (var aid in ev.Aids)
+            {
+                if (!Database.Shapes.TryGetValue(aid, out var sh)) continue;
+                if (sh.Cat == "raidwide") kind ??= "daño a toda la sala";
+                if (sh.Cat == "tank") kind = "tankbuster";
+            }
+            if (kind == null && ev.Name.Contains("daño a toda la sala", StringComparison.OrdinalIgnoreCase)) kind = "daño a toda la sala";
+            if (kind == null && ev.Name.Contains("tankbuster", StringComparison.OrdinalIgnoreCase)) kind = "tankbuster";
+            if (kind == null) continue;
+
+            var forMe = cfg.MitigationWho switch
+            {
+                MitigationWho.Everyone => true,
+                MitigationWho.OnlyTanks => role == 1,
+                _ => role == 1 || (role == 4 && kind != "tankbuster"),
+            };
+            if (!forMe) continue;
+
+            var key = Timelines.StepKey(index);
+            if (key.Length == 0 || !mitigationAnnounced.Add(key)) continue;
+            var style = cfg.Category("mitigation");
+            Announce(new Resolved($"Mitigación: {kind}", null, null, "mitigation", style.Color, 1f, CurrentEncounter), 0, 0, "Mitigación", inSecs);
+        }
+    }
+
+    // ================= Resumen del combate =================
+
+    private void TrackFight()
+    {
+        var now = DateTime.Now;
+        if (InCombat)
+        {
+            lastInCombat = now;
+            if (!fightActive)
+            {
+                fightActive = true;
+                fightStart = now;
+                FightStats.Clear();
+            }
+            return;
+        }
+        if (fightActive && (now - lastInCombat).TotalSeconds > 3)
+        {
+            fightActive = false;
+            if (FightStats.Count == 0) return;
+            var summary = new FightSummary(CurrentEncounter, now - fightStart, new List<FightStat>(FightStats.Values));
+            summary.Stats.Sort((a, b) => b.Inside != a.Inside ? b.Inside.CompareTo(a.Inside) : b.Dodged.CompareTo(a.Dodged));
+            LastSummary = summary;
+            FightEnded?.Invoke(summary);
+        }
     }
 
     public unsafe void PlayDanger()

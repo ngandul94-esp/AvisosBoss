@@ -85,6 +85,29 @@ public static unsafe class DangerZones
         return null;
     }
 
+    /// <summary>
+    /// ¿Estás mirando hacia el origen de una mirada (gaze)? El juego te alcanza si el enemigo está dentro
+    /// de tu campo de visión (unos 45° a cada lado de hacia donde miras).
+    /// </summary>
+    public static bool IsLookingAt(IBattleNpc npc, IGameObject me)
+    {
+        var native = (BattleChara*)npc.Address;
+        if (native == null) return false;
+        var target = native->CastInfo.TargetLocation;
+        // Si la mirada no tiene un punto propio, sale del enemigo
+        var src = new Vector2(target.X, target.Z);
+        if (src == Vector2.Zero) src = new Vector2(npc.Position.X, npc.Position.Z);
+        var toSrc = src - new Vector2(me.Position.X, me.Position.Z);
+        var dist = toSrc.Length();
+        if (dist < 0.1f) return true;
+        var row = Plugin.DataManager.GetExcelSheet<LuminaAction>().GetRowOrDefault(npc.CastActionId);
+        var range = row?.EffectRange ?? 0;
+        if (range > 0 && dist > range + npc.HitboxRadius + 1f) return false;
+        var facing = new Vector2(MathF.Sin(me.Rotation), MathF.Cos(me.Rotation));
+        var angle = MathF.Acos(Math.Clamp(Vector2.Dot(toSrc / dist, facing), -1f, 1f));
+        return angle <= MathF.PI / 4;
+    }
+
     private static Shape ShapeOf(uint actionId)
     {
         if (Cache.TryGetValue(actionId, out var cached)) return cached;

@@ -15,6 +15,11 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 - **Marcadores sobre la cabeza y tethers** con nombre (`Juntarse`, `Separarse`, `Tankbuster`, `Orden 2`, `Tether: estíralo`…), sacados de BossMod: unos 2.100 marcadores y 900 tethers de cientos de combates.
 - **Según tu rol**: los tankbusters pueden salir grandes si eres tanque y pequeños si no, o solo si eres tanque.
 - **¡Te va a dar!**: si un enemigo castea un AoE (círculo, cono, línea, donut, cruz o carga) y estás dentro, suena una alarma (el sonido `<se.N>` que elijas, o la voz diciendo «¡Sal!») y sale «¡ESTÁS DENTRO DEL AoE!» en rojo con los segundos que quedan. La forma se calcula con los datos del juego, como hace BossMod.
+- **Miradas (gaze)**: si un enemigo castea una mirada y lo estás mirando, alarma y «¡NO LO MIRES! Date la vuelta».
+- **Recordatorio de mitigación** (desactivable): en los combates con línea de tiempo, avisa unos segundos antes de un raidwide o un tankbuster (a tanques y healers, solo a tanques o a todos).
+- **Chuleta del combate**: una ventanita con lo especial del combate en el que estás (qué elige el boss, marcadores, secuencias...). Se abre sola al empezar un combate conocido, o con `/avisos chuleta`.
+- **Resumen al acabar** el combate o el wipe: en qué AoE estabas dentro cuando cayeron y cuáles esquivaste, en una ventana o en el chat (`/avisos resumen`).
+- **Perfiles**: guarda tus ajustes con un nombre y haz que cambien solos según el contenido (mundo abierto, mazmorras, trials, extremes, raids, savage, ultimates...).
 - **Debuffs de bosses sobre ti** (Doom, vulnerabilidades…), con el tiempo que les queda.
 - **Línea de tiempo aprendida**: en los combates sin línea de tiempo de BossMod (mazmorras, trials normales…), el plugin apunta lo que hace el boss y, desde el segundo intento, avisa de lo siguiente.
 - **Desactivar por combate**: pestaña *Combates* o `/avisos combate` para apagar los avisos de un combate que ya te sabes.
@@ -42,6 +47,8 @@ Las actualizaciones llegan solas desde Dalamud, como cualquier otro plugin.
 | `/avisos` | Abre la ventana de ajustes |
 | `/avisos prueba` | Activa o desactiva el **modo prueba**: el marco se ve siempre (con un aviso de ejemplo) para colocarlo y probar colores. Fuera de este modo, el marco solo aparece cuando hay un aviso |
 | `/avisos combate` | Activa o desactiva los avisos del combate en el que estás |
+| `/avisos chuleta` | Abre o cierra la chuleta del combate |
+| `/avisos resumen` | Abre el resumen del último combate |
 | `/avisos fijar` | Fija o desbloquea el marco de avisos. Fijado no recibe clics y se ve según *Cuándo se ve el marco fijado* (por defecto, solo en combate) |
 
 La ventana (`/avisos`) está organizada en pestañas:
@@ -52,6 +59,7 @@ La ventana (`/avisos`) está organizada en pestañas:
 - **Sonido y mensajes**: mensaje en el centro de la pantalla, chat y voz.
 - **Personalizar avisos**: buscador de toda la base de datos. En cada habilidad puedes poner **tu texto**, **color**, **tamaño**, **ocultarla** o **probarla**.
 - **Combates**: todos los combates que conoce el plugin, ordenados por expansión y tipo de contenido (mazmorras, trials, extremes, savage, ultimates, alianzas…) con su nombre real en el juego. Cada uno muestra lo que tiene de especial: si tiene línea de tiempo, en qué mecánicas elige el boss y entre qué opciones, habilidades que encadenan golpes, marcadores, tethers y estados. Desde aquí se activan o desactivan sus avisos, y un botón lleva a personalizarlos.
+- **Perfiles**: guardar los ajustes con un nombre y elegir qué perfil se usa en cada tipo de contenido.
 - **Registro**: lo que han lanzado los enemigos hace un momento, para cambiar o añadir avisos sobre la marcha.
 
 Tus cambios se guardan en `mis_avisos.json` (botón *Abrir carpeta de mis avisos*), para hacer copia o compartirlos.

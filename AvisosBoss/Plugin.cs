@@ -1,3 +1,4 @@
+using System;
 using Dalamud.Game.Command;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
@@ -35,6 +36,12 @@ public sealed class Plugin : IDalamudPlugin
     public readonly WindowSystem WindowSystem = new("AvisosBoss");
     private MainWindow MainWindow { get; }
     private OverlayWindow OverlayWindow { get; }
+    public CheatSheetWindow CheatSheet { get; }
+    public SummaryWindow Summary { get; }
+
+    private string? lastEncounter;
+    private uint lastTerritory;
+    private bool cheatAutoOpened;
 
     public Plugin()
     {
@@ -48,12 +55,18 @@ public sealed class Plugin : IDalamudPlugin
 
         MainWindow = new MainWindow(this);
         OverlayWindow = new OverlayWindow(this);
+        CheatSheet = new CheatSheetWindow(this);
+        Summary = new SummaryWindow(this);
         WindowSystem.AddWindow(MainWindow);
         WindowSystem.AddWindow(OverlayWindow);
+        WindowSystem.AddWindow(CheatSheet);
+        WindowSystem.AddWindow(Summary);
+        Watcher.FightEnded += OnFightEnded;
+        Framework.Update += OnFrameworkUpdate;
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Abre los ajustes. '/avisos prueba': modo prueba (ver y colocar el marco). '/avisos fijar': fija o desbloquea el marco. '/avisos combate': activa o desactiva los avisos del combate actual.",
+            HelpMessage = "Abre los ajustes. '/avisos prueba': modo prueba. '/avisos fijar': fija o desbloquea el marco. '/avisos combate': activa o desactiva el combate actual. '/avisos chuleta': chuleta del combate. '/avisos resumen': resumen del último combate.",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
@@ -69,6 +82,8 @@ public sealed class Plugin : IDalamudPlugin
         WindowSystem.RemoveAllWindows();
 
         CommandManager.RemoveHandler(CommandName);
+        Framework.Update -= OnFrameworkUpdate;
+        Watcher.FightEnded -= OnFightEnded;
         Watcher.Dispose();
         Overrides.Save();
         Speech.Dispose();
@@ -82,6 +97,13 @@ public sealed class Plugin : IDalamudPlugin
                 TestMode = !TestMode;
                 if (TestMode) Watcher.Test(0);
                 ChatGui.Print(TestMode ? "[Avisos] Modo prueba activado: arrastra el marco donde quieras. Escribe /avisos prueba para terminar." : "[Avisos] Modo prueba desactivado: el marco solo saldrá cuando haya avisos.");
+                break;
+            case "chuleta":
+                CheatSheet.Encounter = null;
+                CheatSheet.Toggle();
+                break;
+            case "resumen":
+                Summary.Toggle();
                 break;
             case "combate":
                 var enc = Watcher.CurrentEncounter;
@@ -106,4 +128,71 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     public void ToggleMainUi() => MainWindow.Toggle();
+
+    private void OnFrameworkUpdate(IFramework framework)
+    {
+        try
+        {
+            // Chuleta: se abre sola al reconocer un combate nuevo, y se cierra al salir del contenido
+            var enc = Watcher.CurrentEncounter;
+            if (enc != lastEncounter)
+            {
+                lastEncounter = enc;
+                if (enc != null && Configuration.CheatSheetAuto && !CheatSheet.IsOpen)
+                {
+                    CheatSheet.Encounter = null;
+                    CheatSheet.IsOpen = true;
+                    cheatAutoOpened = true;
+                }
+                else if (enc == null && cheatAutoOpened)
+                {
+                    CheatSheet.IsOpen = false;
+                    cheatAutoOpened = false;
+                }
+            }
+
+            // Perfiles: al cambiar de zona, aplicar el que toque según el tipo de contenido
+            var terr = (uint)ClientState.TerritoryType;
+            if (terr != lastTerritory)
+            {
+                lastTerritory = terr;
+                var kind = Profiles.CurrentKind();
+                if (Configuration.ProfileRules.TryGetValue(kind, out var name) && name.Length > 0 && name != Configuration.ActiveProfile)
+                {
+                    foreach (var p in Configuration.Profiles)
+                    {
+                        if (p.Name != name) continue;
+                        if (Profiles.Apply(Configuration, p)) ChatGui.Print($"[Avisos] Perfil «{name}» aplicado ({Profiles.KindLabel(kind)}).");
+                        break;
+                    }
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Debug(e, "[Avisos] Error en la actualización");
+        }
+    }
+
+    private void OnFightEnded(FightSummary s)
+    {
+        switch (Configuration.SummaryMode)
+        {
+            case SummaryMode.Window:
+                Summary.IsOpen = true;
+                break;
+            case SummaryMode.Chat:
+                var inside = 0;
+                var total = 0;
+                foreach (var st in s.Stats) { inside += st.Inside; total += st.Inside + st.Dodged; }
+                ChatGui.Print($"[Avisos] Resumen: estabas dentro de {inside} de {total} AoE.");
+                var n = 0;
+                foreach (var st in s.Stats)
+                {
+                    if (st.Inside == 0 || ++n > 5) break;
+                    ChatGui.Print($"   {st.Name}: te pilló {st.Inside} {(st.Inside == 1 ? "vez" : "veces")}");
+                }
+                break;
+        }
+    }
 }
