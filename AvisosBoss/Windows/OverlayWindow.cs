@@ -230,18 +230,18 @@ public sealed class OverlayWindow : Window
 
         if (cfg.ShowCastBar)
         {
-            // Una sola barra: la del que cae el último
-            var last = row[0];
-            foreach (var l in row) if (l.Remaining > last.Remaining) last = l;
-            var names = new List<string>();
-            foreach (var l in row) if (!names.Contains(l.ActionName)) names.Add(l.ActionName);
+            // Una sola barra: la de la mecánica que cae primero (la que hay que esquivar ya). Las demás se ven por su
+            // nombre en la línea; cuando la primera ya ha caído, la barra pasa a la siguiente que aún se está casteando.
+            Line? first = null;
+            foreach (var l in row) if (l.Remaining > 0 && (first == null || l.Remaining < first.Remaining)) first = l;
+            first ??= row[0];
             ImGui.SetWindowFontScale(1f);
             var size = new Vector2(cfg.BarWidth * ImGuiHelpers.GlobalScale, cfg.BarHeight > 0 ? cfg.BarHeight * ImGuiHelpers.GlobalScale : 0);
-            using (ImRaii.PushColor(ImGuiCol.PlotHistogram, cfg.BarUseCalloutColor ? row[0].Color : cfg.BarFillColor)
+            using (ImRaii.PushColor(ImGuiCol.PlotHistogram, cfg.BarUseCalloutColor ? first.Color : cfg.BarFillColor)
                        .Push(ImGuiCol.FrameBg, cfg.BarBackground)
                        .Push(ImGuiCol.Text, cfg.BarTextColor))
             {
-                ImGui.ProgressBar(last.Fraction, size, $"{string.Join(" + ", names)}  {last.Remaining:0.0} s");
+                ImGui.ProgressBar(first.Fraction, size, $"{first.ActionName}  {Math.Max(first.Remaining, 0f):0.0} s");
             }
         }
     }
