@@ -50,7 +50,7 @@ La ventana (`/avisos`) está organizada en pestañas:
 - **Tipos y colores**: qué tipos de aviso ver (elección del boss, raidwide, tankbuster, juntarse/separarse, marcadores, tethers, debuffs, siguiente mecánica…) y en qué color.
 - **Sonido y mensajes**: mensaje en el centro de la pantalla, chat y voz.
 - **Personalizar avisos**: buscador de toda la base de datos. En cada habilidad puedes poner **tu texto**, **color**, **tamaño**, **ocultarla** o **probarla**.
-- **Combates**: desactivar los avisos de un combate (el actual o cualquiera, con buscador).
+- **Combates**: todos los combates que conoce el plugin, ordenados por expansión y tipo de contenido (mazmorras, trials, extremes, savage, ultimates, alianzas…) con su nombre real en el juego. Cada uno muestra lo que tiene de especial: si tiene línea de tiempo, en qué mecánicas elige el boss y entre qué opciones, habilidades que encadenan golpes, marcadores, tethers y estados. Desde aquí se activan o desactivan sus avisos, y un botón lleva a personalizarlos.
 - **Registro**: lo que han lanzado los enemigos hace un momento, para cambiar o añadir avisos sobre la marcha.
 
 Tus cambios se guardan en `mis_avisos.json` (botón *Abrir carpeta de mis avisos*), para hacer copia o compartirlos.

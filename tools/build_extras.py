@@ -74,6 +74,42 @@ def enc_key(ns):
     return " · ".join(parts)
 
 
+MODINFO_RE = re.compile(r"\[ModuleInfo\((.*?)\)\]", re.S)
+
+
+def parse_modules(repos):
+    """Para cada combate: tipo de contenido, id del contenido (ContentFinderCondition) y del boss (BNpcName)."""
+    mods = {}
+    for repo in repos:
+        for root, _, files in os.walk(repo):
+            for fn in files:
+                if not fn.endswith(".cs"):
+                    continue
+                src = open(os.path.join(root, fn), encoding="utf-8-sig", errors="replace").read()
+                if "[ModuleInfo(" not in src:
+                    continue
+                ns_m = NS_RE.search(src)
+                if not ns_m:
+                    continue
+                enc = enc_key(ns_m.group(1))
+                for m in MODINFO_RE.finditer(src):
+                    body = m.group(1)
+                    gt = re.search(r"GroupType\s*=\s*BossModuleInfo\.GroupType\.(\w+)", body)
+                    gid = re.search(r"GroupID\s*=\s*(\d+)", body)
+                    nid = re.search(r"NameID\s*=\s*(\d+)", body)
+                    if enc in mods:
+                        old = mods[enc]
+                        if not old["NameId"] and nid: old["NameId"] = int(nid.group(1))
+                        continue
+                    mods[enc] = {
+                        "Enc": enc,
+                        "Type": gt.group(1) if gt else "",
+                        "Cfc": int(gid.group(1)) if gid and gt and gt.group(1) == "CFC" else 0,
+                        "NameId": int(nid.group(1)) if nid else 0,
+                    }
+    return list(mods.values())
+
+
 def parse(repos):
     icons, tethers, statuses = defaultdict(dict), defaultdict(dict), defaultdict(dict)
     for repo in repos:
@@ -105,7 +141,7 @@ def main():
     dest, *repos = sys.argv[1:]
     icons, tethers, statuses = parse(repos)
 
-    out = {"Icons": [], "Tethers": [], "Statuses": [], "GlobalIcons": {}, "GlobalTethers": {}}
+    out = {"Icons": [], "Tethers": [], "Statuses": [], "GlobalIcons": {}, "GlobalTethers": {}, "Modules": parse_modules(repos)}
     votes_i, votes_t = defaultdict(Counter), defaultdict(Counter)
     for enc, d in icons.items():
         for v, (name, comment) in d.items():
@@ -124,7 +160,7 @@ def main():
     out["GlobalIcons"] = {str(k): c.most_common(1)[0][0] for k, c in votes_i.items()}
     out["GlobalTethers"] = {str(k): c.most_common(1)[0][0] for k, c in votes_t.items()}
     json.dump(out, open(dest, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-    print("marcadores:", len(out["Icons"]), "tethers:", len(out["Tethers"]), "estados:", len(out["Statuses"]))
+    print("marcadores:", len(out["Icons"]), "tethers:", len(out["Tethers"]), "estados:", len(out["Statuses"]), "módulos:", len(out["Modules"]))
 
 
 if __name__ == "__main__":

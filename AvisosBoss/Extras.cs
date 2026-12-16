@@ -17,8 +17,17 @@ public static class Extras
         public string Text { get; set; } = "";
     }
 
+    public sealed class ModuleInfo
+    {
+        public string Enc { get; set; } = "";
+        public string Type { get; set; } = "";
+        public uint Cfc { get; set; }
+        public uint NameId { get; set; }
+    }
+
     private sealed class ExtrasFile
     {
+        public List<ModuleInfo> Modules { get; set; } = new();
         public List<Entry> Icons { get; set; } = new();
         public List<Entry> Tethers { get; set; } = new();
         public List<Entry> Statuses { get; set; } = new();
@@ -37,6 +46,18 @@ public static class Extras
 
     public static string? LoadError { get; private set; }
 
+    // Por combate, para la pestaña "Combates"
+    public static readonly Dictionary<string, List<string>> IconsOf = new();
+    public static readonly Dictionary<string, List<string>> TethersOf = new();
+    public static readonly Dictionary<string, List<uint>> StatusesOf = new();
+    public static readonly Dictionary<string, ModuleInfo> Modules = new();
+
+    private static void AddTo<T>(Dictionary<string, List<T>> d, string enc, T value)
+    {
+        if (!d.TryGetValue(enc, out var list)) d[enc] = list = new();
+        if (!list.Contains(value)) list.Add(value);
+    }
+
     public static void Load()
     {
         try
@@ -45,11 +66,12 @@ public static class Extras
                 ?? throw new InvalidOperationException("Falta el recurso extras.json");
             using var reader = new StreamReader(stream);
             var f = JsonSerializer.Deserialize<ExtrasFile>(reader.ReadToEnd(), new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
-            foreach (var e in f.Icons) IconByEnc[(e.Enc, e.Id)] = e.Text;
-            foreach (var e in f.Tethers) TetherByEnc[(e.Enc, e.Id)] = e.Text;
+            foreach (var e in f.Icons) { IconByEnc[(e.Enc, e.Id)] = e.Text; AddTo(IconsOf, e.Enc, e.Text); }
+            foreach (var e in f.Tethers) { TetherByEnc[(e.Enc, e.Id)] = e.Text; AddTo(TethersOf, e.Enc, e.Text); }
+            foreach (var m in f.Modules) Modules[m.Enc] = m;
             foreach (var (k, v) in f.GlobalIcons) if (uint.TryParse(k, out var id)) IconGlobal[id] = v;
             foreach (var (k, v) in f.GlobalTethers) if (uint.TryParse(k, out var id)) TetherGlobal[id] = v;
-            foreach (var e in f.Statuses) StatusEncounter.TryAdd(e.Id, e.Enc);
+            foreach (var e in f.Statuses) { StatusEncounter.TryAdd(e.Id, e.Enc); AddTo(StatusesOf, e.Enc, e.Id); }
         }
         catch (Exception e)
         {

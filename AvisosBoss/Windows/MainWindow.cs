@@ -52,10 +52,12 @@ public sealed class MainWindow : Window
     }
 
     // Cada pestaña dibuja dentro de su propio panel con barra de desplazamiento
-    private static void Tab(string name, System.Action draw)
+    private void Tab(string name, System.Action draw)
     {
-        using var tab = ImRaii.TabItem(name);
+        var flags = selectTab == name ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+        using var tab = ImRaii.TabItem(name, flags);
         if (!tab) return;
+        if (selectTab == name) selectTab = null;
         using var child = ImRaii.Child($"##{name}", Vector2.Zero, false);
         if (child) draw();
     }
@@ -371,19 +373,25 @@ public sealed class MainWindow : Window
     // ================= Combates =================
 
     private string encounterSearch = "";
+    private bool onlyDisabled;
+    private bool onlyWithTimeline;
+    private string? selectTab;
 
     private void DrawEncounters()
     {
         var cfg = plugin.Configuration;
         var current = plugin.Watcher.CurrentEncounter;
-        ImGui.TextWrapped("Desactiva los avisos de los combates que ya te sabes. Tus avisos propios (los que has escrito tú) siguen saliendo.");
+        var list = EncounterCatalog.All(plugin.Watcher);
+
+        ImGui.TextWrapped("Todos los combates que conoce el plugin, por expansión y tipo de contenido. Despliega uno para ver lo que tiene de especial. Desmarca un combate para no recibir sus avisos (tus avisos propios siguen saliendo).");
         ImGui.Spacing();
+
         if (current != null)
         {
             var on = !cfg.DisabledEncounters.Contains(current);
-            ImGui.TextColored(new Vector4(1f, 0.8f, 0.4f, 1f), $"Combate actual: {current}");
+            ImGui.TextColored(new Vector4(1f, 0.8f, 0.4f, 1f), $"Combate actual: {Title(list, current)}");
             ImGui.SameLine();
-            if (ImGui.Button(on ? "Desactivar avisos aquí" : "Activar avisos aquí"))
+            if (ImGui.SmallButton(on ? "Desactivar avisos aquí" : "Activar avisos aquí"))
             {
                 if (on) cfg.DisabledEncounters.Add(current); else cfg.DisabledEncounters.Remove(current);
                 cfg.Save();
@@ -391,33 +399,159 @@ public sealed class MainWindow : Window
         }
         else
         {
-            ImGui.TextDisabled("Combate actual: se sabrá en cuanto el boss lance su primera habilidad conocida. También puedes usar /avisos combate.");
+            ImGui.TextDisabled("Combate actual: se sabrá en cuanto el boss lance su primera habilidad conocida (o con /avisos combate).");
         }
 
         ImGui.Spacing();
-        ImGui.SetNextItemWidth(300);
-        ImGui.InputTextWithHint("##encsearch", "Buscar combate (p. ej. Kamlanaut, Savage, M3S...)", ref encounterSearch, 80);
+        ImGui.SetNextItemWidth(280);
+        ImGui.InputTextWithHint("##encsearch", "Buscar (boss, contenido, Savage, M3S...)", ref encounterSearch, 80);
         ImGui.SameLine();
-        ImGui.TextDisabled($"{cfg.DisabledEncounters.Count} desactivados");
+        ImGui.Checkbox("Solo los desactivados", ref onlyDisabled);
+        ImGui.SameLine();
+        ImGui.Checkbox("Solo con línea de tiempo", ref onlyWithTimeline);
+        ImGui.TextDisabled($"{list.Count} combates · {cfg.DisabledEncounters.Count} desactivados");
+        ImGui.Separator();
 
-        using var child = ImRaii.Child("encs", Vector2.Zero, true);
-        if (!child) return;
-        var needle = encounterSearch.Trim();
-        var shown = 0;
-        foreach (var enc in Database.Encounters)
+        var needle = encounterSearch.Trim().ToLowerInvariant();
+        bool Visible(EncounterInfo e) =>
+            (needle.Length == 0 || e.Search.Contains(needle, StringComparison.Ordinal)) &&
+            (!onlyDisabled || cfg.DisabledEncounters.Contains(e.Key)) &&
+            (!onlyWithTimeline || e.TimelineSteps > 0);
+        var filtering = needle.Length > 0 || onlyDisabled || onlyWithTimeline;
+
+        var i = 0;
+        while (i < list.Count)
         {
-            var disabled = cfg.DisabledEncounters.Contains(enc);
-            if (needle.Length == 0 && !disabled && enc != current) continue; // sin búsqueda: solo los desactivados y el actual
-            if (needle.Length > 0 && !enc.Contains(needle, StringComparison.OrdinalIgnoreCase)) continue;
-            if (++shown > 300) { ImGui.TextDisabled("… afina la búsqueda"); break; }
-            var on = !disabled;
-            if (ImGui.Checkbox(enc, ref on))
+            // Expansión
+            var exp = list[i].Expansion;
+            var j = i;
+            var count = 0;
+            while (j < list.Count && list[j].Expansion == exp) { if (Visible(list[j])) ++count; ++j; }
+            if (count > 0)
             {
-                if (on) cfg.DisabledEncounters.Remove(enc); else cfg.DisabledEncounters.Add(enc);
-                cfg.Save();
+                if (filtering) ImGui.SetNextItemOpen(true, ImGuiCond.Always);
+                using var expNode = ImRaii.TreeNode($"{EncounterCatalog.ExpansionName(exp)} ({count})##exp{exp}");
+                if (expNode) DrawCategories(list, i, j, Visible, filtering);
             }
+            i = j;
         }
-        if (shown == 0) ImGui.TextDisabled(needle.Length == 0 ? "Ningún combate desactivado. Escribe arriba para buscar." : "No hay resultados.");
+    }
+
+    private void DrawCategories(List<EncounterInfo> list, int from, int to, Func<EncounterInfo, bool> visible, bool filtering)
+    {
+        var i = from;
+        while (i < to)
+        {
+            var cat = list[i].Category;
+            var j = i;
+            var count = 0;
+            while (j < to && list[j].Category == cat) { if (visible(list[j])) ++count; ++j; }
+            if (count > 0)
+            {
+                if (filtering) ImGui.SetNextItemOpen(true, ImGuiCond.Always);
+                using var catNode = ImRaii.TreeNode($"{EncounterCatalog.CategoryName(cat)} ({count})##cat{list[i].Expansion}{cat}");
+                if (catNode)
+                {
+                    string? group = null;
+                    for (var k = i; k < j; ++k)
+                    {
+                        var e = list[k];
+                        if (!visible(e)) continue;
+                        if (e.Group != null && e.Group != group)
+                        {
+                            group = e.Group;
+                            ImGui.TextColored(new Vector4(0.8f, 0.8f, 0.8f, 1f), group);
+                        }
+                        using var indent = ImRaii.PushIndent(e.Group != null ? 12f : 0f, true);
+                        DrawEncounter(e);
+                    }
+                }
+            }
+            i = j;
+        }
+    }
+
+    private void DrawEncounter(EncounterInfo e)
+    {
+        var cfg = plugin.Configuration;
+        using var id = ImRaii.PushId(e.Key);
+        var on = !cfg.DisabledEncounters.Contains(e.Key);
+        if (ImGui.Checkbox("##on", ref on))
+        {
+            if (on) cfg.DisabledEncounters.Remove(e.Key); else cfg.DisabledEncounters.Add(e.Key);
+            cfg.Save();
+        }
+        ImGui.SameLine();
+        var title = e.Group != null && e.Boss.Length > 0 ? e.Boss : e.Title;
+        if (e.Key == plugin.Watcher.CurrentEncounter) title += "   (ahora)";
+        using var node = ImRaii.TreeNode($"{title}##node");
+        ImGui.SameLine();
+        ImGui.TextDisabled(Badges(e));
+        if (!node) return;
+
+        if (e.TimelineSteps > 0) ImGui.TextUnformatted($"Línea de tiempo de BossMod: {e.TimelineSteps} pasos (avisa de lo «Siguiente»).");
+        else ImGui.TextDisabled("Sin línea de tiempo de BossMod: el plugin la aprenderá de tus intentos.");
+
+        if (e.Choices.Count > 0)
+        {
+            ImGui.TextColored(cfg.Category("variant").Color, $"Mecánicas en las que el boss elige ({e.Choices.Count}):");
+            using var ind = ImRaii.PushIndent(14f, true);
+            foreach (var c in e.Choices) ImGui.TextWrapped(c);
+        }
+        if (e.Sequences > 0)
+        {
+            ImGui.TextColored(cfg.Category("aoe").Color, $"Habilidades que encadenan golpes ({e.Sequences}):");
+            using var ind = ImRaii.PushIndent(14f, true);
+            foreach (var c in e.SequenceExamples) ImGui.TextWrapped(c);
+        }
+        if (e.Markers.Count > 0)
+        {
+            ImGui.TextColored(cfg.Category("marker").Color, "Marcadores:");
+            ImGui.SameLine();
+            ImGui.TextWrapped(string.Join(" · ", e.Markers));
+        }
+        if (e.Tethers.Count > 0)
+        {
+            ImGui.TextColored(cfg.Category("tether").Color, "Tethers:");
+            ImGui.SameLine();
+            ImGui.TextWrapped(string.Join(" · ", e.Tethers));
+        }
+        if (e.Debuffs.Count > 0)
+        {
+            var names = new List<string>();
+            foreach (var d in e.Debuffs) { var n = EncounterCatalog.StatusName(d); if (!names.Contains(n)) names.Add(n); }
+            ImGui.TextColored(cfg.Category("debuff").Color, "Estados del combate:");
+            ImGui.SameLine();
+            ImGui.TextWrapped(string.Join(" · ", names));
+        }
+        if (ImGui.SmallButton("Ver y personalizar sus avisos"))
+        {
+            var parts = e.Key.Split(" · ");
+            search = parts[^1].ToLowerInvariant();
+            onlyChanged = false;
+            catFilter = "";
+            selectTab = "Personalizar avisos";
+        }
+        ImGui.Spacing();
+    }
+
+    private static string Badges(EncounterInfo e)
+    {
+        var b = new List<string>();
+        if (e.TimelineSteps > 0) b.Add("línea de tiempo");
+        if (e.Choices.Count > 0) b.Add($"{e.Choices.Count} con elección");
+        if (e.Sequences > 0) b.Add($"{e.Sequences} secuencias");
+        if (e.Markers.Count > 0) b.Add($"{e.Markers.Count} marcadores");
+        if (e.Tethers.Count > 0) b.Add($"{e.Tethers.Count} tethers");
+        if (e.Debuffs.Count > 0) b.Add($"{e.Debuffs.Count} estados");
+        b.Add($"{e.Abilities} habilidades");
+        return string.Join(" · ", b);
+    }
+
+    private static string Title(List<EncounterInfo> list, string key)
+    {
+        foreach (var e in list) if (e.Key == key) return e.Title;
+        return EncounterInfo.Pretty(key);
     }
 
     // ================= Registro =================

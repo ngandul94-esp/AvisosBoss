@@ -39,6 +39,19 @@ public sealed class Timelines
     private int currentEv = -1;
 
     public int Count => timelines.Count;
+
+    /// <summary>Combates con línea de tiempo (clave "Expansión · Tipo · Combate") y su número de pasos con habilidad.</summary>
+    public Dictionary<string, int> StepsByEncounter()
+    {
+        var d = new Dictionary<string, int>();
+        foreach (var t in timelines)
+        {
+            var n = 0;
+            foreach (var e in t.Events) if (e.Aids.Count > 0) ++n;
+            d[Database.EncounterFromNamespace(t.Encounter)] = n;
+        }
+        return d;
+    }
     public string? LoadError { get; private set; }
 
     public Timelines()
