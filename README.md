@@ -19,10 +19,19 @@ https://raw.githubusercontent.com/ngandul94-esp/AvisosBoss/main/pluginmaster.jso
 
 Crea avisos de tus habilidades y efectos **sin escribir IDs**, con un asistente de 4 pasos:
 
-1. **Qué vigilar**: una habilidad tuya, un buff o efecto sobre ti, o un debuff en tu objetivo (tus DoTs).
+1. **Qué vigilar**: una habilidad tuya, un buff o efecto sobre ti, un debuff en tu objetivo (tus DoTs), una habilidad que lanza un boss, un marcador sobre la cabeza o un tether.
 2. **Elegir**: de una lista con iconos y buscador. Para buffs y debuffs te enseña **lo que tienes puesto ahora mismo** y lo que has visto hace poco, así que basta con usar la habilidad y pinchar.
 3. **Cuándo**: «siempre con su cuenta atrás», «solo cuando esté lista», «cuando falte o se esté acabando (X s)»…
-4. **Cómo se ve**: icono con cuenta atrás, barra o texto; color; y en qué **grupo** va.
+4. **Cómo se ve**: icono, barra o texto; color; en qué **grupo** va; y si suena algo al aparecer (sonido del juego `<se.1>`–`<se.16>` o voz).
+
+**Tiempo en los iconos**: los iconos muestran los segundos que quedan (de recarga, de buff, de debuff o de casteo) y un sombreado como el de los iconos del juego: tipo reloj, de arriba a abajo o ninguno.
+
+**Bosses**:
+- *Habilidad de un enemigo*: se ve mientras la castea, con su tiempo. Se elige entre lo que se está lanzando ahora o lo visto hace poco.
+- *Marcador sobre la cabeza*: sobre ti, sobre tu grupo o sobre cualquiera, durante los segundos que elijas.
+- *Tether*: cuando te unan a ti, a alguien de tu grupo o a cualquiera.
+
+Los marcadores y tethers no tienen nombre en los datos del juego: se eligen de los vistos hace poco y luego les pones el nombre que quieras («Stack», «Spread»…).
 
 **Nada se solapa**: cada grupo es un bloque en pantalla y sus auras se colocan solas en fila, columna o cuadrícula, en el orden de la lista. Para moverlo, activa **Colocar en pantalla** y arrastra el grupo entero.
 

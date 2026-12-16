@@ -84,7 +84,7 @@ public sealed class WizardWindow : Window
         ImGui.SameLine();
         var canNext = step switch
         {
-            1 => draft.ActionId != 0 || draft.StatusId != 0,
+            1 => draft.ActionId != 0 || draft.StatusId != 0 || draft.MarkerId != 0 || draft.TetherId != 0,
             0 => false, // en el paso 0 se avanza pulsando una opción
             _ => true,
         };
@@ -124,14 +124,38 @@ public sealed class WizardWindow : Window
         if (ImGui.Button("Un buff o efecto sobre mí\nVer cuánto le queda, o avisar si me falta", w)) SetKind(AuraKind.BuffOnMe);
         ImGui.Spacing();
         if (ImGui.Button("Un debuff en mi objetivo (por ejemplo, mis DoTs)\nVer cuánto le queda, o avisar si falta o se acaba", w)) SetKind(AuraKind.DebuffOnTarget);
+        ImGui.Spacing();
+        ImGui.TextColored(Accent, "Bosses");
+        if (ImGui.Button("Una habilidad que lanza un boss o enemigo\nAvisar mientras la castea, con su tiempo", w)) SetKind(AuraKind.EnemyCast);
+        ImGui.Spacing();
+        if (ImGui.Button("Un marcador sobre la cabeza\nStack, spread, tankbuster... sobre mí o sobre alguien del grupo", w)) SetKind(AuraKind.HeadMarker);
+        ImGui.Spacing();
+        if (ImGui.Button("Un tether (unión entre dos personajes)\nAvisar cuando me unan a mí o a alguien", w)) SetKind(AuraKind.Tether);
     }
 
     private void SetKind(AuraKind kind)
     {
         draft.Kind = kind;
-        draft.When = kind == AuraKind.Cooldown ? ShowWhen.Always : kind == AuraKind.BuffOnMe ? ShowWhen.Active : ShowWhen.LessThan;
+        draft.When = kind switch
+        {
+            AuraKind.Cooldown => ShowWhen.Always,
+            AuraKind.DebuffOnTarget => ShowWhen.LessThan,
+            _ => ShowWhen.Active,
+        };
+        draft.Scope = kind == AuraKind.EnemyCast ? Scope.Anyone : Scope.Me;
         draft.ActionId = 0;
         draft.StatusId = 0;
+        draft.MarkerId = 0;
+        draft.TetherId = 0;
+        draft.IconId = 0;
+        draft.Name = "";
+        // Los avisos de bosses suelen ir mejor con sonido y en todos los jobs
+        if (kind is AuraKind.EnemyCast or AuraKind.HeadMarker or AuraKind.Tether)
+        {
+            draft.Sound = SoundMode.GameSound;
+            draft.Color = new Vector4(1f, 0.55f, 0.2f, 1f);
+            onlyThisJob = false;
+        }
         search = "";
         step = 1;
     }
@@ -140,8 +164,41 @@ public sealed class WizardWindow : Window
 
     private void StepPick()
     {
+        if (draft.Kind == AuraKind.HeadMarker) { PickMarkerOrTether(true); return; }
+        if (draft.Kind == AuraKind.Tether) { PickMarkerOrTether(false); return; }
+
         ImGui.SetNextItemWidth(260);
         ImGui.InputTextWithHint("##buscar", "Buscar por nombre...", ref search, 60);
+
+        if (draft.Kind == AuraKind.EnemyCast)
+        {
+            if (search.Length == 0)
+            {
+                var now = new List<Pickable>();
+                foreach (var c in Plugin.Events.Casts)
+                    if (GameLists.Action(c.ActionId) is { } p && now.TrueForAll(x => x.Id != p.Id)) now.Add(p with { Extra = c.Caster });
+                ImGui.TextColored(Accent, "Lanzándose ahora mismo:");
+                if (now.Count == 0) ImGui.TextDisabled("Nada. Cuando un boss castee algo, aparecerá aquí.");
+                else DrawGrid(now, true);
+
+                var recent = new List<Pickable>();
+                foreach (var id in Plugin.Events.RecentCasts)
+                    if (GameLists.Action(id) is { } p) recent.Add(p);
+                if (recent.Count > 0)
+                {
+                    ImGui.Spacing();
+                    ImGui.TextColored(Accent, "Vistas hace poco:");
+                    DrawGrid(recent, true);
+                }
+                ImGui.Spacing();
+                ImGui.TextDisabled("¿No está? Escribe su nombre arriba para buscar entre todas.");
+            }
+            else
+            {
+                DrawGrid(GameLists.AllEnemyActions(), true, requireSearch: true);
+            }
+            return;
+        }
 
         if (draft.Kind == AuraKind.Cooldown)
         {
@@ -184,6 +241,53 @@ public sealed class WizardWindow : Window
         {
             DrawGrid(GameLists.AllStatuses(), false, requireSearch: true);
         }
+    }
+
+    // Marcadores y tethers no tienen nombre ni icono en los datos del juego: se eligen de lo visto hace poco
+    private void PickMarkerOrTether(bool marker)
+    {
+        var recent = marker ? Plugin.Events.RecentMarkers : Plugin.Events.RecentTethers;
+        if (marker && Plugin.Events.HookError != null)
+            ImGui.TextColored(new Vector4(1f, 0.4f, 0.4f, 1f), "No se pueden leer los marcadores en esta versión del juego. Habrá que actualizar el plugin.");
+
+        ImGui.TextWrapped(marker
+            ? "Elige el marcador entre los que han salido hace poco. Truco: entra en el combate, espera a que salga el marcador y vuelve aquí."
+            : "Elige el tether entre los que han salido hace poco. Truco: entra en el combate, espera a que salga el tether y vuelve aquí.");
+        ImGui.Spacing();
+
+        if (recent.Count == 0) ImGui.TextDisabled("Todavía no se ha visto ninguno en esta sesión.");
+        foreach (var id in recent)
+        {
+            var who = "";
+            if (marker)
+            {
+                foreach (var m in Plugin.Events.Markers) if (m.MarkerId == id) who = $" (último: sobre {m.Who})";
+            }
+            else
+            {
+                foreach (var t in Plugin.Events.Tethers) if (t.TetherId == id) who = $" (ahora: {t.Source} → {t.Target})";
+            }
+            var selected = marker ? draft.MarkerId == id : draft.TetherId == id;
+            if (ImGui.Selectable($"{(marker ? "Marcador" : "Tether")} {id}{who}", selected))
+            {
+                if (marker) draft.MarkerId = id; else draft.TetherId = id;
+                if (draft.Name.Length == 0 || draft.Name.StartsWith("Marcador") || draft.Name.StartsWith("Tether"))
+                    draft.Name = marker ? $"Marcador {id}" : $"Tether {id}";
+            }
+        }
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextDisabled("Si sabes su número, escríbelo:");
+        var value = (int)(marker ? draft.MarkerId : draft.TetherId);
+        ImGui.SetNextItemWidth(120);
+        if (ImGui.InputInt("número", ref value))
+        {
+            value = Math.Max(0, value);
+            if (marker) draft.MarkerId = (uint)value; else draft.TetherId = (uint)value;
+            draft.Name = marker ? $"Marcador {value}" : $"Tether {value}";
+        }
+        ImGui.TextDisabled("En el paso 4 puedes ponerle un nombre como «Stack» o «Spread».");
     }
 
     private void DrawGrid(List<Pickable> items, bool isAction, bool requireSearch = false)
@@ -230,6 +334,12 @@ public sealed class WizardWindow : Window
 
     private void StepWhen()
     {
+        if (draft.Kind is AuraKind.EnemyCast or AuraKind.HeadMarker or AuraKind.Tether)
+        {
+            StepWhenBoss();
+            return;
+        }
+
         ImGui.TextWrapped("¿Cuándo quieres verla?");
         ImGui.Spacing();
         if (draft.Kind == AuraKind.Cooldown)
@@ -264,6 +374,47 @@ public sealed class WizardWindow : Window
         draft.JobId = onlyThisJob ? jobForAura : 0;
     }
 
+    private void StepWhenBoss()
+    {
+        ImGui.TextWrapped(draft.Kind switch
+        {
+            AuraKind.EnemyCast => "Se verá mientras el enemigo la esté lanzando, con el tiempo que le queda. ¿De qué enemigo?",
+            AuraKind.HeadMarker => "Se verá cuando salga el marcador. ¿Sobre quién?",
+            _ => "Se verá mientras exista el tether. ¿A quién tiene que afectar?",
+        });
+        ImGui.Spacing();
+        if (draft.Kind == AuraKind.EnemyCast)
+        {
+            ScopeRadio("Cualquier enemigo", Scope.Anyone);
+            ScopeRadio("Solo mi objetivo", Scope.MyTarget);
+        }
+        else
+        {
+            ScopeRadio("Sobre mí", Scope.Me);
+            ScopeRadio("Sobre mí o alguien de mi grupo", Scope.Party);
+            ScopeRadio("Sobre cualquiera", Scope.Anyone);
+        }
+
+        if (draft.Kind == AuraKind.HeadMarker)
+        {
+            ImGui.Spacing();
+            var d = draft.Duration;
+            ImGui.SetNextItemWidth(200);
+            if (ImGui.SliderFloat("segundos que se ve el aviso", ref d, 1f, 20f, "%.0f s")) draft.Duration = d;
+            ImGui.TextDisabled("El juego no dice cuánto dura un marcador; elige cuánto quieres verlo.");
+        }
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.Checkbox($"Solo con {GameLists.JobName(jobForAura)} (desmárcalo para verla en todos los jobs)", ref onlyThisJob);
+        draft.JobId = onlyThisJob ? jobForAura : 0;
+    }
+
+    private void ScopeRadio(string label, Scope value)
+    {
+        if (ImGui.RadioButton(label, draft.Scope == value)) draft.Scope = value;
+    }
+
     private void Radio(string label, ShowWhen value)
     {
         if (ImGui.RadioButton(label, draft.When == value)) draft.When = value;
@@ -286,6 +437,56 @@ public sealed class WizardWindow : Window
         if (ImGui.ColorEdit4("Color", ref color, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar)) draft.Color = color;
         var glow = draft.GlowWhenReady;
         if (draft.Look == Look.Icon && ImGui.Checkbox("Marco de color cuando esté lista / puesta", ref glow)) draft.GlowWhenReady = glow;
+
+        if (draft.Look == Look.Icon)
+        {
+            ImGui.Spacing();
+            ImGui.TextColored(Accent, "Tiempo en el icono");
+            var timer = draft.ShowTimer;
+            if (ImGui.Checkbox("Mostrar los segundos que quedan", ref timer)) draft.ShowTimer = timer;
+            if (draft.ShowTimer)
+            {
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(120);
+                var ts = draft.TimerScale;
+                if (ImGui.SliderFloat("tamaño##timer", ref ts, 0.5f, 2f, "%.1fx")) draft.TimerScale = ts;
+            }
+            ImGui.TextUnformatted("Sombreado del tiempo:");
+            ImGui.SameLine();
+            if (ImGui.RadioButton("Como un reloj", draft.Sweep == Sweep.Radial)) draft.Sweep = Sweep.Radial;
+            ImGui.SameLine();
+            if (ImGui.RadioButton("De arriba a abajo", draft.Sweep == Sweep.Vertical)) draft.Sweep = Sweep.Vertical;
+            ImGui.SameLine();
+            if (ImGui.RadioButton("Ninguno", draft.Sweep == Sweep.None)) draft.Sweep = Sweep.None;
+            ImGui.TextDisabled(draft.Kind == AuraKind.Cooldown
+                ? "En habilidades, la parte oscura es lo que le falta para estar lista."
+                : "En buffs, debuffs y casteos, la parte oscura es el tiempo que ya ha pasado.");
+        }
+
+        ImGui.Spacing();
+        ImGui.TextColored(Accent, "Sonido al aparecer");
+        if (ImGui.RadioButton("Sin sonido", draft.Sound == SoundMode.None)) draft.Sound = SoundMode.None;
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Sonido del juego", draft.Sound == SoundMode.GameSound)) draft.Sound = SoundMode.GameSound;
+        ImGui.SameLine();
+        if (ImGui.RadioButton("Voz", draft.Sound == SoundMode.Voice)) draft.Sound = SoundMode.Voice;
+        if (draft.Sound == SoundMode.GameSound)
+        {
+            var se = draft.SoundId;
+            ImGui.SetNextItemWidth(160);
+            if (ImGui.SliderInt("sonido (como <se.N> en el chat)", ref se, 1, 16)) draft.SoundId = se;
+        }
+        else if (draft.Sound == SoundMode.Voice)
+        {
+            var st = draft.SoundText;
+            ImGui.SetNextItemWidth(260);
+            if (ImGui.InputTextWithHint("texto que se lee", "vacío = el nombre del aura", ref st, 80)) draft.SoundText = st;
+        }
+        if (draft.Sound != SoundMode.None)
+        {
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Probar sonido")) plugin.PlaySound(draft);
+        }
 
         var name = draft.Name;
         ImGui.SetNextItemWidth(260);

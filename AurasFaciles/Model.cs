@@ -11,6 +11,34 @@ public enum AuraKind
     Cooldown = 0,       // una habilidad mía
     BuffOnMe = 1,       // un buff o efecto sobre mí
     DebuffOnTarget = 2, // un debuff en mi objetivo (por ejemplo, mis DoTs)
+    EnemyCast = 3,      // una habilidad que está lanzando un boss o enemigo
+    HeadMarker = 4,     // un marcador sobre la cabeza (stack, spread, tankbuster...)
+    Tether = 5,         // un tether (unión entre dos personajes)
+}
+
+/// <summary>A quién afecta (marcadores, tethers, casteos).</summary>
+public enum Scope
+{
+    Me = 0,        // a mí
+    Party = 1,     // a mí o a alguien de mi grupo
+    Anyone = 2,    // a cualquiera
+    MyTarget = 3,  // solo mi objetivo (casteos de enemigos)
+}
+
+/// <summary>Cómo se marca en el icono el tiempo que queda.</summary>
+public enum Sweep
+{
+    Radial = 0,    // como un reloj, igual que los iconos del juego
+    Vertical = 1,  // se vacía de arriba a abajo
+    None = 2,
+}
+
+/// <summary>Sonido al aparecer.</summary>
+public enum SoundMode
+{
+    None = 0,
+    GameSound = 1, // los sonidos <se.1> a <se.16> del chat
+    Voice = 2,     // leer un texto en voz alta (voz de Windows)
 }
 
 /// <summary>Cuándo se muestra.</summary>
@@ -67,6 +95,22 @@ public class Aura
     public Guid GroupId { get; set; }
     public uint JobId { get; set; }                  // 0 = en todos los jobs
     public bool GlowWhenReady { get; set; } = true;  // marco brillante cuando está lista / activa
+
+    // Bosses, marcadores y tethers
+    public Scope Scope { get; set; } = Scope.Me;
+    public uint MarkerId { get; set; }
+    public uint TetherId { get; set; }
+    public float Duration { get; set; } = 6f;        // marcadores: segundos que se ve tras aparecer
+
+    // Tiempo en el icono
+    public bool ShowTimer { get; set; } = true;      // número con los segundos que quedan
+    public Sweep Sweep { get; set; } = Sweep.Radial;
+    public float TimerScale { get; set; } = 1f;
+
+    // Sonido
+    public SoundMode Sound { get; set; } = SoundMode.None;
+    public int SoundId { get; set; } = 1;            // 1 a 16
+    public string SoundText { get; set; } = "";      // vacío = el nombre del aura
 
     public Aura Clone()
     {

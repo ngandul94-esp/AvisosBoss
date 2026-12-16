@@ -159,8 +159,17 @@ public sealed class MainWindow : Window
         {
             AuraKind.Cooldown => "habilidad",
             AuraKind.BuffOnMe => "buff en mí",
-            _ => "debuff en objetivo",
+            AuraKind.DebuffOnTarget => "debuff en objetivo",
+            AuraKind.EnemyCast => a.Scope == Scope.MyTarget ? "casteo de mi objetivo" : "casteo de enemigo",
+            AuraKind.HeadMarker => $"marcador {a.MarkerId} {ScopeText(a.Scope)}",
+            _ => $"tether {a.TetherId} {ScopeText(a.Scope)}",
         };
+        if (a.Kind is AuraKind.EnemyCast or AuraKind.HeadMarker or AuraKind.Tether)
+        {
+            var lk = a.Look switch { Look.Bar => "barra", Look.Text => "texto", _ => "icono" };
+            var snd = a.Sound == SoundMode.None ? "" : a.Sound == SoundMode.Voice ? ", con voz" : ", con sonido";
+            return $"{what}, {lk}{snd}, {(a.JobId == 0 ? "todos los jobs" : GameLists.JobName(a.JobId))}";
+        }
         var when = a.When switch
         {
             ShowWhen.Ready => "cuando esté lista",
@@ -174,6 +183,13 @@ public sealed class MainWindow : Window
         var job = a.JobId == 0 ? "todos los jobs" : GameLists.JobName(a.JobId);
         return $"{what}, {when}, {look}, {job}";
     }
+
+    private static string ScopeText(Scope s) => s switch
+    {
+        Scope.Me => "sobre mí",
+        Scope.Party => "sobre mi grupo",
+        _ => "sobre cualquiera",
+    };
 
     // ================= Grupos =================
 

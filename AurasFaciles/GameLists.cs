@@ -17,6 +17,7 @@ public static class GameLists
     private static readonly Dictionary<uint, List<Pickable>> JobActions = new();
     private static List<Pickable>? allStatuses;
     private static List<Pickable>? allActions;
+    private static List<Pickable>? enemyActions;
 
     // Estados vistos recientemente sobre ti o puestos por ti en tus objetivos
     public static readonly List<uint> RecentOnMe = new();
@@ -76,6 +77,20 @@ public static class GameLists
             if (!string.IsNullOrWhiteSpace(name)) allActions.Add(new Pickable(a.RowId, name, a.Icon, $"#{a.RowId}"));
         }
         return allActions;
+    }
+
+    /// <summary>Habilidades de enemigos (para buscar por nombre una que no se haya visto aún).</summary>
+    public static List<Pickable> AllEnemyActions()
+    {
+        if (enemyActions != null) return enemyActions;
+        enemyActions = new();
+        foreach (var a in Plugin.DataManager.GetExcelSheet<LuminaAction>())
+        {
+            if (a.IsPlayerAction || a.IsPvP) continue;
+            var name = a.Name.ExtractText();
+            if (!string.IsNullOrWhiteSpace(name)) enemyActions.Add(new Pickable(a.RowId, name, a.Icon, $"#{a.RowId}"));
+        }
+        return enemyActions;
     }
 
     public static List<Pickable> AllStatuses()

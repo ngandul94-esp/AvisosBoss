@@ -20,11 +20,16 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+    [PluginService] internal static IGameInteropProvider GameInterop { get; private set; } = null!;
+    [PluginService] internal static IPartyList PartyList { get; private set; } = null!;
+
+    internal static Events Events { get; private set; } = null!;
 
     private const string CommandName = "/auras";
 
     public Configuration Configuration { get; }
     public WizardWindow Wizard { get; }
+    public Speech Speech { get; } = new();
 
     private readonly WindowSystem windowSystem = new("AurasFaciles");
     private readonly MainWindow mainWindow;
@@ -35,6 +40,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         Configuration.DefaultGroup();
+        Events = new Events();
 
         mainWindow = new MainWindow(this);
         Wizard = new WizardWindow(this);
@@ -61,6 +67,8 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleMain;
         windowSystem.RemoveAllWindows();
         CommandManager.RemoveHandler(CommandName);
+        Events.Dispose();
+        Speech.Dispose();
     }
 
     private void Draw()
@@ -74,6 +82,45 @@ public sealed class Plugin : IDalamudPlugin
             Log.Error(e, "[Auras] Error dibujando");
         }
         windowSystem.Draw();
+    }
+
+    // ---- Sonido al aparecer un aura ----
+    private readonly System.Collections.Generic.HashSet<Guid> visibleLastFrame = new();
+    private readonly System.Collections.Generic.HashSet<Guid> visibleNow = new();
+
+    /// <summary>El dibujo avisa de qué auras se ven; si una acaba de aparecer, suena.</summary>
+    public void ReportVisible(Aura a)
+    {
+        visibleNow.Add(a.Id);
+        if (visibleLastFrame.Contains(a.Id) || Configuration.PlacingMode) return;
+        PlaySound(a);
+    }
+
+    public void EndFrame()
+    {
+        visibleLastFrame.Clear();
+        visibleLastFrame.UnionWith(visibleNow);
+        visibleNow.Clear();
+    }
+
+    public unsafe void PlaySound(Aura a)
+    {
+        try
+        {
+            switch (a.Sound)
+            {
+                case SoundMode.GameSound:
+                    FFXIVClientStructs.FFXIV.Client.UI.UIGlobals.PlayChatSoundEffect((uint)Math.Clamp(a.SoundId, 1, 16));
+                    break;
+                case SoundMode.Voice:
+                    Speech.Speak(a.SoundText.Length > 0 ? a.SoundText : a.Name, 1, 100);
+                    break;
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Debug(e, "[Auras] No se pudo reproducir el sonido");
+        }
     }
 
     private void OnUpdate(IFramework framework)

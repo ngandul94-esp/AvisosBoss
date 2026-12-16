@@ -11,4 +11,9 @@
     <RepoUrl>https://github.com/ngandul94-esp/AvisosBoss</RepoUrl>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Voz de Windows (opcional). Si no está disponible, el plugin funciona sin voz. -->
+    <PackageReference Include="System.Speech" Version="9.0.0" />
+  </ItemGroup>
 </Project>

@@ -19,6 +19,18 @@ public sealed class GroupRenderer
 
     public void Draw()
     {
+        try
+        {
+            DrawAll();
+        }
+        finally
+        {
+            plugin.EndFrame();
+        }
+    }
+
+    private void DrawAll()
+    {
         var cfg = plugin.Configuration;
         if (Plugin.ObjectTable.LocalPlayer == null) return;
         var job = Engine.CurrentJob;
@@ -82,7 +94,11 @@ public sealed class GroupRenderer
 
             using (ImRaii.PushId(a.Id.ToString()))
             {
-                if (state.Visible) DrawAura(a, g, state);
+                if (state.Visible)
+                {
+                    DrawAura(a, g, state);
+                    plugin.ReportVisible(a);
+                }
                 else ImGui.Dummy(ItemSize(a, g)); // reserva el hueco para que no se muevan las demás
             }
             ++index;
@@ -122,32 +138,52 @@ public sealed class GroupRenderer
     private static void DrawIcon(Aura a, AuraGroup g, AuraState s)
     {
         var size = new Vector2(g.IconSize, g.IconSize) * ImGuiHelpers.GlobalScale;
-        var tex = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(a.IconId)).GetWrapOrEmpty();
         var pos = ImGui.GetCursorScreenPos();
-        ImGui.Image(tex.Handle, size);
-        var dl = ImGui.GetWindowDrawList();
         var end = pos + size;
+        var dl = ImGui.GetWindowDrawList();
 
-        // En recarga o sin el buff: icono oscurecido, con la parte que falta más oscura
-        if (!s.Ready) dl.AddRectFilled(pos, end, ImGui.GetColorU32(new Vector4(0, 0, 0, 0.55f)));
-        if (s.Remaining > 0 && s.Total > 0)
+        if (a.IconId != 0)
         {
-            var frac = Math.Clamp(s.Remaining / s.Total, 0f, 1f);
-            if (a.Kind == AuraKind.Cooldown)
-                dl.AddRectFilled(pos, new Vector2(end.X, pos.Y + size.Y * frac), ImGui.GetColorU32(new Vector4(0, 0, 0, 0.45f)));
+            var tex = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(a.IconId)).GetWrapOrEmpty();
+            ImGui.Image(tex.Handle, size);
+        }
+        else
+        {
+            // Marcadores y tethers no tienen icono en el juego: un cuadrado de color con las iniciales
+            ImGui.Dummy(size);
+            dl.AddRectFilled(pos, end, ImGui.GetColorU32(a.Color with { W = 0.35f }), 6f);
+            var initials = Initials(a.Name);
+            var fs = size.Y * 0.38f;
+            var its = ImGui.CalcTextSize(initials) * (fs / ImGui.GetFontSize());
+            OutlinedText(dl, pos + (size - its) / 2, fs, initials, a.Color);
+        }
+
+        // Sin la habilidad lista o sin el buff puesto: icono oscurecido
+        if (!s.Ready) dl.AddRectFilled(pos, end, ImGui.GetColorU32(new Vector4(0, 0, 0, 0.5f)));
+
+        // Barrido del tiempo: en habilidades, la parte oscura es lo que falta de recarga;
+        // en buffs, debuffs y casteos, la parte oscura es lo que ya ha pasado
+        if (s.Remaining > 0 && s.Total > 0 && a.Sweep != Sweep.None)
+        {
+            var left = Math.Clamp(s.Remaining / s.Total, 0f, 1f);
+            var dark = a.Kind == AuraKind.Cooldown ? left : 1f - left;
+            var shade = ImGui.GetColorU32(new Vector4(0, 0, 0, 0.6f));
+            if (a.Sweep == Sweep.Radial) RadialSweep(dl, pos, size, dark, shade);
+            else dl.AddRectFilled(pos, new Vector2(end.X, pos.Y + size.Y * dark), shade);
         }
 
         // Marco: color del aura; más grueso cuando está lista/activa
         var glow = a.GlowWhenReady && s.Ready && (a.Kind != AuraKind.Cooldown || s.Remaining <= 0);
         dl.AddRect(pos, end, ImGui.GetColorU32(glow ? a.Color : new Vector4(0, 0, 0, 0.8f)), 3f, ImDrawFlags.None, glow ? 3f : 1f);
 
-        // Cuenta atrás en el centro
-        if (s.Remaining > 0)
+        // Segundos que quedan, en el centro
+        if (a.ShowTimer && s.Remaining > 0)
         {
             var t = Format(s.Remaining);
-            var fontSize = size.Y * 0.42f;
+            var fontSize = size.Y * 0.42f * a.TimerScale;
             var ts = ImGui.CalcTextSize(t) * (fontSize / ImGui.GetFontSize());
-            OutlinedText(dl, pos + (size - ts) / 2, fontSize, t, new Vector4(1, 1, 1, 1));
+            var color = s.Remaining <= 3 && a.Kind != AuraKind.Cooldown ? new Vector4(1f, 0.45f, 0.35f, 1f) : new Vector4(1, 1, 1, 1);
+            OutlinedText(dl, pos + (size - ts) / 2, fontSize, t, color);
         }
 
         // Cargas o acumulaciones abajo a la derecha
@@ -163,9 +199,38 @@ public sealed class GroupRenderer
         if (a.CustomText.Length > 0)
         {
             var fontSize = size.Y * 0.26f;
-            var t = Fill(a, s);
-            OutlinedText(dl, pos + new Vector2(2, 1), fontSize, t, a.Color);
+            OutlinedText(dl, pos + new Vector2(2, 1), fontSize, Fill(a, s), a.Color);
         }
+    }
+
+    /// <summary>Sombrea una fracción del icono como las agujas de un reloj, empezando arriba.</summary>
+    private static void RadialSweep(ImDrawListPtr dl, Vector2 pos, Vector2 size, float fraction, uint color)
+    {
+        if (fraction <= 0.001f) return;
+        var center = pos + size / 2;
+        var radius = size.X * 0.75f; // más grande que el icono; se recorta a su cuadrado
+        dl.PushClipRect(pos, pos + size, true);
+        // Se dibuja en trozos de como mucho 90° para que cada trozo sea convexo
+        var start = -MathF.PI / 2;
+        var total = fraction * MathF.PI * 2;
+        var done = 0f;
+        while (done < total - 0.0001f)
+        {
+            var step = MathF.Min(MathF.PI / 2, total - done);
+            dl.PathLineTo(center);
+            dl.PathArcTo(center, radius, start + done, start + done + step, 12);
+            dl.PathFillConvex(color);
+            done += step;
+        }
+        dl.PopClipRect();
+    }
+
+    private static string Initials(string name)
+    {
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return "?";
+        if (parts.Length == 1) return parts[0].Length <= 3 ? parts[0] : parts[0][..2];
+        return $"{parts[0][0]}{parts[1][0]}".ToUpperInvariant();
     }
 
     private static void DrawBar(Aura a, AuraGroup g, AuraState s)

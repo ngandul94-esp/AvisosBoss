@@ -38,7 +38,10 @@ public static unsafe class Engine
         {
             AuraKind.Cooldown => Cooldown(a),
             AuraKind.BuffOnMe => StatusOn(a, Plugin.ObjectTable.LocalPlayer, false),
-            _ => StatusOn(a, Plugin.TargetManager.Target as IBattleChara, true),
+            AuraKind.DebuffOnTarget => StatusOn(a, Plugin.TargetManager.Target as IBattleChara, true),
+            AuraKind.EnemyCast => EnemyCast(a),
+            AuraKind.HeadMarker => Marker(a),
+            _ => TetherState(a),
         };
         if (preview)
         {
@@ -128,6 +131,59 @@ public static unsafe class Engine
         };
         // Un objetivo que no es enemigo (o un NPC amistoso) no necesita avisos de "te falta el DoT"
         if (isTarget && !found && who is not IBattleNpc) s.Visible = false;
+        return s;
+    }
+
+    private static AuraState EnemyCast(Aura a)
+    {
+        var s = new AuraState();
+        foreach (var c in Plugin.Events.Casts)
+        {
+            if (c.ActionId != a.ActionId) continue;
+            if (a.Scope == Scope.MyTarget && Plugin.TargetManager.Target?.EntityId != c.CasterId) continue;
+            // Si varios enemigos lo lanzan, se muestra el que acaba antes
+            if (!s.Visible || c.Remaining < s.Remaining)
+            {
+                s.Visible = true;
+                s.Ready = true;
+                s.Remaining = c.Remaining;
+                s.Total = c.Total;
+            }
+        }
+        return s;
+    }
+
+    private static AuraState Marker(Aura a)
+    {
+        var s = new AuraState();
+        var now = DateTime.Now;
+        foreach (var m in Plugin.Events.Markers)
+        {
+            if (m.MarkerId != a.MarkerId || !Events.Matches(a.Scope, m.ActorId)) continue;
+            var left = a.Duration - (float)(now - m.Time).TotalSeconds;
+            if (left <= 0) continue;
+            s.Visible = true;
+            s.Ready = true;
+            s.Remaining = Math.Max(s.Remaining, left);
+            s.Total = a.Duration;
+            s.Stacks++;
+        }
+        if (s.Stacks <= 1) s.Stacks = 0; // el número solo si hay varios marcados
+        return s;
+    }
+
+    private static AuraState TetherState(Aura a)
+    {
+        var s = new AuraState();
+        foreach (var t in Plugin.Events.Tethers)
+        {
+            if (t.TetherId != a.TetherId) continue;
+            if (!Events.Matches(a.Scope, t.SourceId) && !Events.Matches(a.Scope, t.TargetId)) continue;
+            s.Visible = true;
+            s.Ready = true;
+            s.Stacks++;
+        }
+        if (s.Stacks <= 1) s.Stacks = 0;
         return s;
     }
 
