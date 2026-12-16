@@ -84,6 +84,28 @@ public sealed class MainWindow : Window
         if (ImGui.SliderFloat("Segundos visibles tras el casteo", ref linger, 0f, 5f, "%.1f s")) { cfg.LingerSeconds = linger; changed = true; }
         changed |= Check("Barra con el tiempo de casteo", cfg.ShowCastBar, v => cfg.ShowCastBar = v);
         changed |= Check("Fijar (no se mueve ni recibe clics)", cfg.OverlayLocked, v => cfg.OverlayLocked = v);
+        using (ImRaii.Disabled(!cfg.OverlayLocked))
+        {
+            var visLabel = "";
+            foreach (var (mode, label) in Configuration.LockedVisibilityOptions) if (mode == cfg.LockedVisibility) visLabel = label;
+            ImGui.SetNextItemWidth(320);
+            using (var combo = ImRaii.Combo("Cuándo se ve el marco fijado", visLabel))
+            {
+                if (combo)
+                {
+                    foreach (var (mode, label) in Configuration.LockedVisibilityOptions)
+                    {
+                        if (ImGui.Selectable(label, mode == cfg.LockedVisibility))
+                        {
+                            cfg.LockedVisibility = mode;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            changed |= Check("Mostrarlo igualmente si sale un aviso fuera de esos momentos", cfg.ShowWhenCalloutsOutside, v => cfg.ShowWhenCalloutsOutside = v);
+        }
+        if (!cfg.OverlayLocked) ImGui.TextDisabled("Sin fijar, el marco se ve siempre para que puedas colocarlo. Fíjalo con /avisos fijar.");
 
         Header("Fondo del marco de avisos");
         var bg = cfg.OverlayBackground;

@@ -54,7 +54,9 @@ public sealed class CastWatcher : IDisposable
 
     public void Dispose() => Plugin.Framework.Update -= OnUpdate;
 
-    private static bool InDuty =>
+    public static bool InCombat => Plugin.Condition[ConditionFlag.InCombat];
+
+    public static bool InDuty =>
         Plugin.Condition[ConditionFlag.BoundByDuty] ||
         Plugin.Condition[ConditionFlag.BoundByDuty56] ||
         Plugin.Condition[ConditionFlag.BoundByDuty95];

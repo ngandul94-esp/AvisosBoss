@@ -47,7 +47,19 @@ public sealed class OverlayWindow : Window
     public override bool DrawConditions()
     {
         var cfg = plugin.Configuration;
-        return cfg.ShowOverlay && (!cfg.OverlayLocked || plugin.Watcher.Active.Count > 0 || plugin.Watcher.Next != null);
+        if (!cfg.ShowOverlay) return false;
+        if (!cfg.OverlayLocked) return true; // sin fijar se ve siempre, para poder colocarlo
+
+        var hasCallouts = plugin.Watcher.Active.Count > 0 || plugin.Watcher.Next != null;
+        var allowed = cfg.LockedVisibility switch
+        {
+            LockedVisibility.InCombat => CastWatcher.InCombat,
+            LockedVisibility.InDuty => CastWatcher.InDuty,
+            LockedVisibility.InDutyInCombat => CastWatcher.InDuty && CastWatcher.InCombat,
+            LockedVisibility.OnlyWithCallouts => hasCallouts,
+            _ => true,
+        };
+        return allowed || (cfg.ShowWhenCalloutsOutside && hasCallouts);
     }
 
     public override void PreDraw()

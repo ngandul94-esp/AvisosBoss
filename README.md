@@ -33,7 +33,7 @@ Las actualizaciones llegan solas desde Dalamud, como cualquier otro plugin.
 |---|---|
 | `/avisos` | Abre la ventana de ajustes |
 | `/avisos prueba` | Muestra un aviso de prueba |
-| `/avisos fijar` | Fija o desbloquea el texto en pantalla (desbloquéalo para arrastrarlo) |
+| `/avisos fijar` | Fija o desbloquea el marco de avisos. Desbloqueado se ve siempre para colocarlo; fijado, se ve según *Cuándo se ve el marco fijado* (por defecto, solo en combate) |
 
 La ventana tiene tres pestañas:
 

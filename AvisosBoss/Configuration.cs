@@ -5,6 +5,16 @@ using Dalamud.Configuration;
 
 namespace AvisosBoss;
 
+/// <summary>Cuándo se ve el marco de avisos una vez fijado.</summary>
+public enum LockedVisibility
+{
+    InCombat = 0,          // solo en combate
+    InDuty = 1,            // solo dentro de contenido (mazmorras, trials, raids...)
+    InDutyInCombat = 2,    // solo en combate dentro de contenido
+    OnlyWithCallouts = 3,  // solo cuando hay un aviso que mostrar
+    Always = 4,            // siempre
+}
+
 [Serializable]
 public class CategoryStyle
 {
@@ -26,6 +36,8 @@ public class Configuration : IPluginConfiguration
     public bool ShowOverlay { get; set; } = true;
     public float OverlayScale { get; set; } = 2.0f;
     public bool OverlayLocked { get; set; } = false;
+    public LockedVisibility LockedVisibility { get; set; } = LockedVisibility.InCombat;
+    public bool ShowWhenCalloutsOutside { get; set; } = true; // mostrar igualmente si sale un aviso fuera de esos momentos
     public float LingerSeconds { get; set; } = 1.0f;
     public bool ShowCastBar { get; set; } = true;
     public float NextMaxSeconds { get; set; } = 30f; // no anunciar "siguiente" si falta más que esto
@@ -68,6 +80,15 @@ public class Configuration : IPluginConfiguration
     public int TtsVolume { get; set; } = 100;
 
     public Dictionary<string, CategoryStyle> Categories { get; set; } = new();
+
+    public static readonly (LockedVisibility Mode, string Label)[] LockedVisibilityOptions =
+    [
+        (LockedVisibility.InCombat, "Solo en combate"),
+        (LockedVisibility.InDuty, "Solo dentro de contenido (mazmorras, trials, raids...)"),
+        (LockedVisibility.InDutyInCombat, "Solo en combate dentro de contenido"),
+        (LockedVisibility.OnlyWithCallouts, "Solo cuando hay un aviso"),
+        (LockedVisibility.Always, "Siempre"),
+    ];
 
     public static readonly (string Id, string Label, Vector4 Color)[] CategoryDefaults =
     [
