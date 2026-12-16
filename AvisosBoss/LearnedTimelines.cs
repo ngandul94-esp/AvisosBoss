@@ -37,6 +37,14 @@ public sealed class LearnedTimelines
     public LearnedTimelines(string directory)
     {
         path = Path.Combine(directory, "lineas_aprendidas.json");
+        Reload();
+    }
+
+    /// <summary>Vuelve a leer el archivo (por ejemplo, después de importar opciones).</summary>
+    public void Reload()
+    {
+        byZone.Clear();
+        pointer = 0;
         try
         {
             if (File.Exists(path))

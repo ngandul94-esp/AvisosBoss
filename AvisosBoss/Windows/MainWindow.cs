@@ -17,6 +17,12 @@ public sealed class MainWindow : Window
 
     private readonly Plugin plugin;
     private bool reportRequested;
+    private readonly Dalamud.Interface.ImGuiFileDialog.FileDialogManager fileDialog = new();
+    private bool exportLearned = true;
+    private string importText = "";
+    private Backup.Data? pendingImport;
+    private string? backupMessage;
+    private bool backupOk;
     private DateTime reportMessageUntil;
 
     /// <summary>Pide copiar el informe (desde el comando /avisos informe): se hace al dibujar la ventana.</summary>
@@ -47,6 +53,7 @@ public sealed class MainWindow : Window
 
     public override void Draw()
     {
+        fileDialog.Draw();
         if (Database.LoadError != null) ImGui.TextColored(ErrorColor, $"Error en la base de datos: {Database.LoadError}");
         if (plugin.Overrides.LastError != null) ImGui.TextColored(ErrorColor, plugin.Overrides.LastError);
 
@@ -77,6 +84,7 @@ public sealed class MainWindow : Window
         Tab("Personalizar avisos", DrawBrowser);
         Tab("Combates", DrawEncounters);
         Tab("Perfiles", DrawProfiles);
+        Tab("Exportar / importar", DrawBackup);
         Tab("Registro", DrawLog);
     }
 
@@ -365,6 +373,101 @@ public sealed class MainWindow : Window
         if (ImGui.Button("Probar aviso##sonido")) plugin.Watcher.Test(0);
 
         Save(changed);
+    }
+
+    private void DrawBackup()
+    {
+        ImGui.TextWrapped("Para tener las mismas opciones en otro ordenador (por ejemplo, en el PC y en la Steam Deck): exporta aquí y luego importa allí. Se copian todos los ajustes, los colores, los perfiles y sus reglas, los combates desactivados y tus avisos personalizados.");
+        ImGui.Checkbox("Incluir también las líneas de tiempo aprendidas", ref exportLearned);
+        ImGui.Spacing();
+
+        Header("Exportar");
+        if (ImGui.Button("Guardar en un archivo..."))
+        {
+            fileDialog.SaveFileDialog("Guardar opciones de Avisos de Boss", ".json", $"AvisosBoss-{DateTime.Now:yyyy-MM-dd}", ".json", (ok, path) =>
+            {
+                if (!ok) return;
+                try
+                {
+                    System.IO.File.WriteAllText(path, Backup.ToJson(Backup.Collect(plugin, exportLearned)), System.Text.Encoding.UTF8);
+                    SetBackupMessage(true, $"Guardado en {path}");
+                }
+                catch (Exception e)
+                {
+                    SetBackupMessage(false, $"No se pudo guardar: {e.Message}");
+                }
+            }, null, true);
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Copiar como código"))
+        {
+            ImGui.SetClipboardText(Backup.ToCode(Backup.Collect(plugin, exportLearned)));
+            SetBackupMessage(true, "Código copiado al portapapeles. Pégalo donde puedas abrirlo en el otro ordenador (un mensaje a ti mismo, una nota...).");
+        }
+        ImGui.TextDisabled("El archivo lo puedes pasar con un USB, una carpeta en la nube... En la Steam Deck, el diálogo te deja elegir la carpeta.");
+
+        Header("Importar");
+        if (ImGui.Button("Cargar desde un archivo..."))
+        {
+            fileDialog.OpenFileDialog("Cargar opciones de Avisos de Boss", ".json", (ok, path) =>
+            {
+                if (!ok) return;
+                try
+                {
+                    PrepareImport(System.IO.File.ReadAllText(path, System.Text.Encoding.UTF8));
+                }
+                catch (Exception e)
+                {
+                    SetBackupMessage(false, $"No se pudo leer el archivo: {e.Message}");
+                }
+            });
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Pegar código del portapapeles")) PrepareImport(ImGui.GetClipboardText());
+        ImGui.SetNextItemWidth(-1);
+        ImGui.InputTextWithHint("##codigo", "...o pega aquí el código (empieza por AVISOS1:) y pulsa Leer", ref importText, 200000);
+        if (importText.Length > 0 && ImGui.Button("Leer código")) PrepareImport(importText);
+
+        if (pendingImport != null)
+        {
+            var d = pendingImport;
+            ImGui.Spacing();
+            ImGui.TextColored(new Vector4(1f, 0.85f, 0.4f, 1f), "¿Sustituir tus opciones actuales por esta copia?");
+            ImGui.BulletText($"Exportada el {d.Exported:dd/MM/yyyy HH:mm} con la versión {d.PluginVersion}");
+            ImGui.BulletText($"{d.Profiles.Count} perfiles · {d.DisabledEncounters.Count} combates desactivados");
+            ImGui.BulletText(d.CustomCallouts != null ? "Incluye tus avisos personalizados (sustituyen a los de aquí)" : "Sin avisos personalizados (se conservan los de aquí)");
+            ImGui.BulletText(d.LearnedTimelines != null ? "Incluye líneas aprendidas (sustituyen a las de aquí)" : "Sin líneas aprendidas (se conservan las de aquí)");
+            if (ImGui.Button("Sí, importar"))
+            {
+                var ok = Backup.Apply(plugin, d, out var msg);
+                SetBackupMessage(ok, msg);
+                pendingImport = null;
+                importText = "";
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Cancelar")) pendingImport = null;
+        }
+
+        if (backupMessage != null)
+        {
+            ImGui.Spacing();
+            ImGui.PushTextWrapPos();
+            ImGui.TextColored(backupOk ? new Vector4(0.5f, 1f, 0.6f, 1f) : ErrorColor, backupMessage);
+            ImGui.PopTextWrapPos();
+        }
+    }
+
+    private void PrepareImport(string text)
+    {
+        pendingImport = Backup.Parse(text, out var err);
+        if (pendingImport == null) SetBackupMessage(false, err ?? "No se pudo leer.");
+        else backupMessage = null;
+    }
+
+    private void SetBackupMessage(bool ok, string msg)
+    {
+        backupOk = ok;
+        backupMessage = msg;
     }
 
     private static void Header(string text)

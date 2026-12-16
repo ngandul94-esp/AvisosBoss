@@ -26,6 +26,7 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 - **Interruptor general**: `/avisos on` y `/avisos off`, o pulsa en **«Avisos: ON/OFF»** en la barra de arriba, junto al minimapa (clic derecho: abre los ajustes). Apagado no se ve el marco ni suena nada.
 - **Icono de la habilidad** delante de cada aviso, el mismo que usa el juego (se puede quitar en *Aspecto*).
 - **Informar de un problema**: botón arriba en los ajustes o `/avisos informe`. Copia al portapapeles lo que ha pasado en los últimos 2 minutos (casteos, avisos, alarmas, marcadores, tu posición) para pegarlo y que se pueda corregir. No se envía nada a ningún sitio salvo que tú lo pegues.
+- **Exportar / importar** (pestaña del mismo nombre): lleva todas tus opciones a otro ordenador, por ejemplo del PC a la Steam Deck. Como archivo `.json` o como un código de texto para copiar y pegar. Incluye ajustes, colores, perfiles, combates desactivados, avisos personalizados y, si quieres, las líneas aprendidas.
 - Los nombres de las mecánicas con elección salen como en el juego.
 - Opcional: mensaje del juego en el centro, chat o voz.
 
