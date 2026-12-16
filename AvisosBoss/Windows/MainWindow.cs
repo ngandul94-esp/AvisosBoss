@@ -83,6 +83,13 @@ public sealed class MainWindow : Window
         var linger = cfg.LingerSeconds;
         if (ImGui.SliderFloat("Segundos visibles tras el casteo", ref linger, 0f, 5f, "%.1f s")) { cfg.LingerSeconds = linger; changed = true; }
         changed |= Check("Barra con el tiempo de casteo", cfg.ShowCastBar, v => cfg.ShowCastBar = v);
+        var test = plugin.TestMode;
+        if (ImGui.Checkbox("Modo prueba (ver el marco siempre para colocarlo y probar los colores)", ref test))
+        {
+            plugin.TestMode = test;
+            if (test) plugin.Watcher.Test(0);
+        }
+        if (!plugin.TestMode) ImGui.TextDisabled("Fuera del modo prueba, el marco solo aparece cuando hay un aviso.");
         changed |= Check("Fijar (no se mueve ni recibe clics)", cfg.OverlayLocked, v => cfg.OverlayLocked = v);
         using (ImRaii.Disabled(!cfg.OverlayLocked))
         {
@@ -105,7 +112,7 @@ public sealed class MainWindow : Window
             }
             changed |= Check("Mostrarlo igualmente si sale un aviso fuera de esos momentos", cfg.ShowWhenCalloutsOutside, v => cfg.ShowWhenCalloutsOutside = v);
         }
-        if (!cfg.OverlayLocked) ImGui.TextDisabled("Sin fijar, el marco se ve siempre para que puedas colocarlo. Fíjalo con /avisos fijar.");
+        if (!cfg.OverlayLocked) ImGui.TextDisabled("Sin fijar, el marco se puede arrastrar cuando sale un aviso. Para colocarlo con calma, usa el modo prueba.");
 
         Header("Fondo del marco de avisos");
         var bg = cfg.OverlayBackground;

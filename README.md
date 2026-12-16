@@ -32,8 +32,8 @@ Las actualizaciones llegan solas desde Dalamud, como cualquier otro plugin.
 | Comando | Qué hace |
 |---|---|
 | `/avisos` | Abre la ventana de ajustes |
-| `/avisos prueba` | Muestra un aviso de prueba |
-| `/avisos fijar` | Fija o desbloquea el marco de avisos. Desbloqueado se ve siempre para colocarlo; fijado, se ve según *Cuándo se ve el marco fijado* (por defecto, solo en combate) |
+| `/avisos prueba` | Activa o desactiva el **modo prueba**: el marco se ve siempre (con un aviso de ejemplo) para colocarlo y probar colores. Fuera de este modo, el marco solo aparece cuando hay un aviso |
+| `/avisos fijar` | Fija o desbloquea el marco de avisos. Fijado no recibe clics y se ve según *Cuándo se ve el marco fijado* (por defecto, solo en combate) |
 
 La ventana tiene tres pestañas:
 

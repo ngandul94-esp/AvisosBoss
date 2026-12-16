@@ -48,28 +48,31 @@ public sealed class OverlayWindow : Window
     {
         var cfg = plugin.Configuration;
         if (!cfg.ShowOverlay) return false;
-        if (!cfg.OverlayLocked) return true; // sin fijar se ve siempre, para poder colocarlo
+        if (plugin.TestMode) return true; // modo prueba: se ve siempre, para colocarlo
 
+        // Fuera del modo prueba, el marco solo aparece cuando hay algo que avisar
         var hasCallouts = plugin.Watcher.Active.Count > 0 || plugin.Watcher.Next != null;
+        if (!hasCallouts) return false;
+        if (!cfg.OverlayLocked) return true;
+
         var allowed = cfg.LockedVisibility switch
         {
             LockedVisibility.InCombat => CastWatcher.InCombat,
             LockedVisibility.InDuty => CastWatcher.InDuty,
             LockedVisibility.InDutyInCombat => CastWatcher.InDuty && CastWatcher.InCombat,
-            LockedVisibility.OnlyWithCallouts => hasCallouts,
             _ => true,
         };
-        return allowed || (cfg.ShowWhenCalloutsOutside && hasCallouts);
+        return allowed || cfg.ShowWhenCalloutsOutside;
     }
 
     public override void PreDraw()
     {
         var cfg = plugin.Configuration;
-        Flags = cfg.OverlayLocked ? BaseFlags | LockedFlags : BaseFlags;
+        Flags = cfg.OverlayLocked && !plugin.TestMode ? BaseFlags | LockedFlags : BaseFlags;
         if (cfg.OverlayBackground.W <= 0.001f) Flags |= ImGuiWindowFlags.NoBackground;
 
         ImGui.PushStyleColor(ImGuiCol.WindowBg, cfg.OverlayBackground);
-        ImGui.PushStyleColor(ImGuiCol.Border, cfg.OverlayLocked ? Vector4.Zero : new Vector4(1f, 1f, 1f, 0.25f));
+        ImGui.PushStyleColor(ImGuiCol.Border, plugin.TestMode ? new Vector4(1f, 0.8f, 0.3f, 0.8f) : Vector4.Zero);
         ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, cfg.OverlayRounding);
     }
 
@@ -87,8 +90,8 @@ public sealed class OverlayWindow : Window
         var next = plugin.Watcher.Next;
         if (lines.Count == 0 && next == null)
         {
-            ImGui.TextDisabled("Aquí saldrán los avisos de los bosses.");
-            ImGui.TextDisabled("Arrástrame donde quieras y escribe /avisos fijar.");
+            ImGui.TextDisabled("Modo prueba: aquí saldrán los avisos de los bosses.");
+            ImGui.TextDisabled("Arrástrame donde quieras. Para terminar, escribe /avisos prueba.");
             return;
         }
 

@@ -27,6 +27,9 @@ public sealed class Plugin : IDalamudPlugin
     public Speech Speech { get; } = new();
     public CastWatcher Watcher { get; }
 
+    /// <summary>Modo prueba: el marco se ve siempre y se puede arrastrar. No se guarda: al iniciar el juego está apagado.</summary>
+    public bool TestMode { get; set; }
+
     public readonly WindowSystem WindowSystem = new("AvisosBoss");
     private MainWindow MainWindow { get; }
     private OverlayWindow OverlayWindow { get; }
@@ -47,7 +50,7 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Abre los ajustes. '/avisos prueba': aviso de prueba. '/avisos fijar': fija o desbloquea el texto en pantalla.",
+            HelpMessage = "Abre los ajustes. '/avisos prueba': activa o desactiva el modo prueba (ver y colocar el marco). '/avisos fijar': fija o desbloquea el marco.",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
@@ -73,7 +76,9 @@ public sealed class Plugin : IDalamudPlugin
         switch (args.Trim().ToLowerInvariant())
         {
             case "prueba":
-                Watcher.Test(0);
+                TestMode = !TestMode;
+                if (TestMode) Watcher.Test(0);
+                ChatGui.Print(TestMode ? "[Avisos] Modo prueba activado: arrastra el marco donde quieras. Escribe /avisos prueba para terminar." : "[Avisos] Modo prueba desactivado: el marco solo saldrá cuando haya avisos.");
                 break;
             case "fijar":
                 Configuration.OverlayLocked = !Configuration.OverlayLocked;
