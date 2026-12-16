@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility;
+using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
 namespace AvisosBoss.Windows;
@@ -14,8 +15,9 @@ public sealed class OverlayWindow : Window
         ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.AlwaysAutoResize |
         ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav | ImGuiWindowFlags.NoCollapse;
 
+    // El fondo ya no se quita al fijar: se controla con su color (transparencia 0 = sin fondo)
     private const ImGuiWindowFlags LockedFlags =
-        ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoBackground | ImGuiWindowFlags.NoMove;
+        ImGuiWindowFlags.NoInputs | ImGuiWindowFlags.NoMove;
 
     private sealed class Line
     {
@@ -50,7 +52,19 @@ public sealed class OverlayWindow : Window
 
     public override void PreDraw()
     {
-        Flags = plugin.Configuration.OverlayLocked ? BaseFlags | LockedFlags : BaseFlags;
+        var cfg = plugin.Configuration;
+        Flags = cfg.OverlayLocked ? BaseFlags | LockedFlags : BaseFlags;
+        if (cfg.OverlayBackground.W <= 0.001f) Flags |= ImGuiWindowFlags.NoBackground;
+
+        ImGui.PushStyleColor(ImGuiCol.WindowBg, cfg.OverlayBackground);
+        ImGui.PushStyleColor(ImGuiCol.Border, cfg.OverlayLocked ? Vector4.Zero : new Vector4(1f, 1f, 1f, 0.25f));
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowRounding, cfg.OverlayRounding);
+    }
+
+    public override void PostDraw()
+    {
+        ImGui.PopStyleVar(1);
+        ImGui.PopStyleColor(2);
     }
 
     public override void Draw()
@@ -75,7 +89,13 @@ public sealed class OverlayWindow : Window
             if (cfg.ShowCastBar)
             {
                 ImGui.SetWindowFontScale(1f);
-                ImGui.ProgressBar(l.Fraction, new Vector2(260 * ImGuiHelpers.GlobalScale, 0), $"{l.ActionName}  {l.Remaining:0.0} s");
+                var size = new Vector2(cfg.BarWidth * ImGuiHelpers.GlobalScale, cfg.BarHeight > 0 ? cfg.BarHeight * ImGuiHelpers.GlobalScale : 0);
+                using (ImRaii.PushColor(ImGuiCol.PlotHistogram, cfg.BarUseCalloutColor ? l.Color : cfg.BarFillColor)
+                           .Push(ImGuiCol.FrameBg, cfg.BarBackground)
+                           .Push(ImGuiCol.Text, cfg.BarTextColor))
+                {
+                    ImGui.ProgressBar(l.Fraction, size, $"{l.ActionName}  {l.Remaining:0.0} s");
+                }
             }
         }
 

@@ -31,6 +31,35 @@ public class Configuration : IPluginConfiguration
     public float NextMaxSeconds { get; set; } = 30f; // no anunciar "siguiente" si falta más que esto
     public float NextScale { get; set; } = 0.7f;     // tamaño de la línea "Siguiente" respecto a los avisos
 
+    // Fondo del marco de avisos
+    public Vector4 OverlayBackground { get; set; } = DefaultOverlayBackground;
+    public float OverlayRounding { get; set; } = 6f;
+
+    // Barra de casteo de cada aviso
+    public bool BarUseCalloutColor { get; set; } = true;  // la barra toma el color del aviso
+    public Vector4 BarFillColor { get; set; } = DefaultBarFill;
+    public Vector4 BarBackground { get; set; } = DefaultBarBackground;
+    public Vector4 BarTextColor { get; set; } = DefaultBarText;
+    public float BarWidth { get; set; } = 260f;
+    public float BarHeight { get; set; } = 0f;              // 0 = automático
+
+    public static readonly Vector4 DefaultOverlayBackground = new(0.05f, 0.05f, 0.08f, 0.55f);
+    public static readonly Vector4 DefaultBarFill = new(0.95f, 0.6f, 0.15f, 1f);
+    public static readonly Vector4 DefaultBarBackground = new(0.12f, 0.12f, 0.14f, 0.75f);
+    public static readonly Vector4 DefaultBarText = new(1f, 1f, 1f, 1f);
+
+    public void ResetFrameStyle()
+    {
+        OverlayBackground = DefaultOverlayBackground;
+        OverlayRounding = 6f;
+        BarUseCalloutColor = true;
+        BarFillColor = DefaultBarFill;
+        BarBackground = DefaultBarBackground;
+        BarTextColor = DefaultBarText;
+        BarWidth = 260f;
+        BarHeight = 0f;
+    }
+
     // Otros canales
     public bool ShowToast { get; set; } = false;
     public bool EchoToChat { get; set; } = false;

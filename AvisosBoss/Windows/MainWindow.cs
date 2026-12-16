@@ -83,7 +83,36 @@ public sealed class MainWindow : Window
         var linger = cfg.LingerSeconds;
         if (ImGui.SliderFloat("Segundos visibles tras el casteo", ref linger, 0f, 5f, "%.1f s")) { cfg.LingerSeconds = linger; changed = true; }
         changed |= Check("Barra con el tiempo de casteo", cfg.ShowCastBar, v => cfg.ShowCastBar = v);
-        changed |= Check("Fijar (sin fondo, no se mueve ni recibe clics)", cfg.OverlayLocked, v => cfg.OverlayLocked = v);
+        changed |= Check("Fijar (no se mueve ni recibe clics)", cfg.OverlayLocked, v => cfg.OverlayLocked = v);
+
+        Header("Fondo del marco de avisos");
+        var bg = cfg.OverlayBackground;
+        if (ImGui.ColorEdit4("Color de fondo (la barra de abajo es la transparencia; al mínimo, sin fondo)", ref bg, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf)) { cfg.OverlayBackground = bg; changed = true; }
+        var rounding = cfg.OverlayRounding;
+        if (ImGui.SliderFloat("Esquinas redondeadas", ref rounding, 0f, 20f, "%.0f")) { cfg.OverlayRounding = rounding; changed = true; }
+
+        Header("Barra de casteo de cada habilidad");
+        changed |= Check("Usar el color del aviso para la barra", cfg.BarUseCalloutColor, v => cfg.BarUseCalloutColor = v);
+        using (ImRaii.Disabled(cfg.BarUseCalloutColor))
+        {
+            var fill = cfg.BarFillColor;
+            if (ImGui.ColorEdit4("Color de la barra", ref fill, ImGuiColorEditFlags.AlphaBar)) { cfg.BarFillColor = fill; changed = true; }
+        }
+        var barBg = cfg.BarBackground;
+        if (ImGui.ColorEdit4("Fondo de la barra", ref barBg, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf)) { cfg.BarBackground = barBg; changed = true; }
+        var barText = cfg.BarTextColor;
+        if (ImGui.ColorEdit4("Texto de la barra (habilidad y segundos)", ref barText, ImGuiColorEditFlags.AlphaBar)) { cfg.BarTextColor = barText; changed = true; }
+        var barW = cfg.BarWidth;
+        if (ImGui.SliderFloat("Ancho de la barra", ref barW, 80f, 800f, "%.0f")) { cfg.BarWidth = barW; changed = true; }
+        var barH = cfg.BarHeight;
+        if (ImGui.SliderFloat("Alto de la barra", ref barH, 0f, 60f, barH <= 0 ? "automático" : "%.0f")) { cfg.BarHeight = barH < 2 ? 0 : barH; changed = true; }
+        if (ImGui.Button("Restaurar fondo y barra"))
+        {
+            cfg.ResetFrameStyle();
+            changed = true;
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Probar##marco")) plugin.Watcher.Test(0);
 
         Header("Siguiente mecánica");
         ImGui.TextWrapped($"En los {plugin.Watcher.Timelines.Count} combates con línea de tiempo (extremes, savages, ultimates, alliance raids...) avisa de lo que hará el boss después. Actívalo o cámbiale el color en «Qué avisar».");

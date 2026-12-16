@@ -37,7 +37,7 @@ Las actualizaciones llegan solas desde Dalamud, como cualquier otro plugin.
 
 La ventana tiene tres pestañas:
 
-- **Ajustes**: cuándo avisar (solo en contenido, casteo mínimo), qué tipos de aviso mostrar y en qué color (elección del boss, raidwide, tankbuster, juntarse/separarse, enrage, zonas de daño…), tamaño del texto, barra de casteo, mensaje/chat/voz.
+- **Ajustes**: cuándo avisar (solo en contenido, casteo mínimo), qué tipos de aviso mostrar y en qué color (elección del boss, raidwide, tankbuster, juntarse/separarse, enrage, zonas de daño…), tamaño del texto, color y transparencia del fondo del marco, colores y tamaño de la barra de casteo, mensaje/chat/voz.
 - **Avisos**: buscador de toda la base de datos (por combate, habilidad o texto). En cada habilidad puedes poner **tu texto**, **color**, **tamaño**, **ocultarla** o **probarla**.
 - **Registro**: lo que han lanzado los enemigos hace un momento, con el aviso que ha salido. Desde aquí puedes cambiarlo o añadir un aviso a una habilidad que no tenga.
 
