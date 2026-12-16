@@ -32,6 +32,7 @@ public sealed class OverlayWindow : Window
         public float Fraction;
         public bool OnMe;
         public readonly List<string> Others = new();
+        public uint IconId;
     }
 
     private readonly Plugin plugin;
@@ -51,6 +52,7 @@ public sealed class OverlayWindow : Window
     {
         var cfg = plugin.Configuration;
         if (!cfg.ShowOverlay) return false;
+        if (!cfg.Enabled && !plugin.TestMode) return false;
         if (plugin.TestMode) return true; // modo prueba: se ve siempre, para colocarlo
 
         // Fuera del modo prueba, el marco solo aparece cuando hay algo que avisar
@@ -146,6 +148,13 @@ public sealed class OverlayWindow : Window
         {
             var text = l.Label != null ? $"► {l.Label}: {string.Join(" / ", l.Values)}" : l.Text;
             ImGui.SetWindowFontScale(cfg.OverlayScale * l.Scale);
+            if (cfg.ShowActionIcons && l.IconId != 0)
+            {
+                var hgt = ImGui.GetTextLineHeight();
+                var tex = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(l.IconId)).GetWrapOrEmpty();
+                ImGui.Image(tex.Handle, new Vector2(hgt, hgt));
+                ImGui.SameLine();
+            }
             ImGui.TextColored(l.Color, text);
             // A quién apunta: "¡SOBRE TI!" en rojo, o el nombre de quien lo recibe
             if (l.OnMe)
@@ -215,6 +224,21 @@ public sealed class OverlayWindow : Window
         }
     }
 
+    private static readonly Dictionary<uint, uint> IconCache = new();
+
+    // Icono del juego para la habilidad del aviso (marcadores, tethers, mitigación... no tienen)
+    private static uint IconFor(ActiveCallout a)
+    {
+        if (a.ActionId == 0 || a.Info.Cat is "marker" or "tether" or "mitigation" or "debuff") return 0;
+        if (a.Info.Cat == "tank" && a.ActionName.StartsWith("Marcador", StringComparison.Ordinal)) return 0;
+        if (IconCache.TryGetValue(a.ActionId, out var cached)) return cached;
+        var row = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(a.ActionId);
+        var icon = row?.Icon ?? 0;
+        // 405 es el icono genérico que el juego pone a muchas habilidades de enemigos: no aporta nada
+        IconCache[a.ActionId] = icon == 405 ? 0u : icon;
+        return IconCache[a.ActionId];
+    }
+
     private static List<DebuffNow>? sample;
 
     // Debuff de ejemplo para el modo prueba (Doom), para ver dónde queda y de qué tamaño
@@ -270,6 +294,7 @@ public sealed class OverlayWindow : Window
             }
 
             if (info.Label != null && !line.Values.Contains(info.Text)) line.Values.Add(info.Text);
+            if (line.IconId == 0) line.IconId = IconFor(a);
             if (a.TargetIsMe) line.OnMe = true;
             else if (a.Target != null && !line.Others.Contains(a.Target)) line.Others.Add(a.Target);
         }

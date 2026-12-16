@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
 
@@ -15,6 +16,15 @@ public sealed class MainWindow : Window
     private static readonly Vector4 ErrorColor = new(1f, 0.4f, 0.4f, 1f);
 
     private readonly Plugin plugin;
+    private bool reportRequested;
+    private DateTime reportMessageUntil;
+
+    /// <summary>Pide copiar el informe (desde el comando /avisos informe): se hace al dibujar la ventana.</summary>
+    public void RequestReport()
+    {
+        reportRequested = true;
+        IsOpen = true;
+    }
     private string search = "";
     private bool onlyChanged;
     private string catFilter = "";
@@ -39,6 +49,24 @@ public sealed class MainWindow : Window
     {
         if (Database.LoadError != null) ImGui.TextColored(ErrorColor, $"Error en la base de datos: {Database.LoadError}");
         if (plugin.Overrides.LastError != null) ImGui.TextColored(ErrorColor, plugin.Overrides.LastError);
+
+        // Interruptor general e informe de problemas, siempre a mano
+        var cfgTop = plugin.Configuration;
+        var enabled = cfgTop.Enabled;
+        if (ImGui.Checkbox("Avisos activados", ref enabled)) plugin.SetEnabled(enabled);
+        ImGui.SameLine();
+        ImGui.TextDisabled("(también en la barra de arriba, junto al minimapa)");
+        ImGui.SameLine(ImGui.GetContentRegionAvail().X - 190 * ImGuiHelpers.GlobalScale + ImGui.GetCursorPosX());
+        if (ImGui.Button("Informar de un problema")) reportRequested = true;
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip("Copia al portapapeles lo que ha pasado en los últimos 2 minutos (casteos, avisos, alarmas...). Pégalo en el chat para que se pueda corregir.");
+        if (reportRequested)
+        {
+            reportRequested = false;
+            ImGui.SetClipboardText(Diagnostics.BuildReport(plugin));
+            reportMessageUntil = DateTime.Now.AddSeconds(8);
+        }
+        if (DateTime.Now < reportMessageUntil)
+            ImGui.TextColored(new Vector4(0.5f, 1f, 0.6f, 1f), "Informe copiado al portapapeles. Pégalo en el chat explicando qué esperabas que pasara.");
 
         using var tabs = ImRaii.TabBar("tabs");
         if (!tabs) return;
@@ -205,6 +233,16 @@ public sealed class MainWindow : Window
             changed |= Check("Mostrarlo igualmente si sale un aviso fuera de esos momentos", cfg.ShowWhenCalloutsOutside, v => cfg.ShowWhenCalloutsOutside = v);
         }
         if (!cfg.OverlayLocked) ImGui.TextDisabled("Sin fijar, el marco se puede arrastrar cuando sale un aviso. Para colocarlo con calma, usa el modo prueba.");
+
+        Header("Iconos y barra de arriba");
+        changed |= Check("Icono de la habilidad delante de cada aviso", cfg.ShowActionIcons, v => cfg.ShowActionIcons = v);
+        var bar = cfg.ShowInServerBar;
+        if (ImGui.Checkbox("Interruptor «Avisos: ON/OFF» en la barra de arriba, junto al minimapa", ref bar))
+        {
+            cfg.ShowInServerBar = bar;
+            changed = true;
+            plugin.UpdateServerBar();
+        }
 
         Header("Texto");
         var scale = cfg.OverlayScale;

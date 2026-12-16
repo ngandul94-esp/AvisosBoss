@@ -73,6 +73,11 @@ public class Configuration : IPluginConfiguration
 {
     public int Version { get; set; } = 1;
 
+    // Interruptor general (la barra de arriba del minimapa y /avisos on|off)
+    public bool Enabled { get; set; } = true;
+    public bool ShowInServerBar { get; set; } = true;
+    public bool ShowActionIcons { get; set; } = true;      // icono de la habilidad delante del aviso
+
     // Cuándo avisar
     public bool OnlyInDuty { get; set; } = true;
     public float MinCastTime { get; set; } = 2.0f;      // no avisar de casteos más cortos (no da tiempo a reaccionar)

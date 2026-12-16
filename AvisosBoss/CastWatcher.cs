@@ -143,7 +143,7 @@ public sealed class CastWatcher : IDisposable
             plugin.Overrides.Update();
             Learned.Update(InCombat);
 
-            if (!Plugin.ClientState.IsLoggedIn || (cfg.OnlyInDuty && !InDuty))
+            if (!cfg.Enabled || !Plugin.ClientState.IsLoggedIn || (cfg.OnlyInDuty && !InDuty))
             {
                 announced.Clear();
                 Timelines.Reset();
@@ -153,6 +153,7 @@ public sealed class CastWatcher : IDisposable
                 GazeNow = false;
                 Debuffs.Clear();
                 mitigationAnnounced.Clear();
+                if (!cfg.Enabled) Active.Clear();
                 Active.RemoveAll(a => a.Key != null);
                 return;
             }
@@ -186,6 +187,7 @@ public sealed class CastWatcher : IDisposable
                     if (!FightStats.TryGetValue(ev.Aid, out var st)) FightStats[ev.Aid] = st = new FightStat { Name = ev.Name };
                     if (insideBefore[k]) st.Inside++; else st.Dodged++;
                 }
+                if (evaluated.TryGetValue(k, out var evd)) Diagnostics.Add($"FIN {evd.Aid} «{evd.Name}»: estabas {(insideBefore[k] ? "DENTRO" : "fuera")} al acabar el casteo");
                 insideBefore.Remove(k);
                 evaluated.Remove(k);
             }
@@ -218,6 +220,7 @@ public sealed class CastWatcher : IDisposable
 
         var info = Resolve(id);
         if (info?.Encounter != null) CurrentEncounter = info.Encounter;
+        Diagnostics.Add($"CASTEO {id} «{name}» de {npc.Name.TextValue} ({castTime:0.0} s) → {(info == null ? "sin aviso" : info.Label != null ? $"► {info.Label}: {info.Text}" : info.Text)}{(info != null && castTime < plugin.Configuration.MinCastTime ? " (no se avisa: casteo corto)" : "")}");
         UpdateNext(id);
 
         if (info == null) return;
@@ -253,7 +256,11 @@ public sealed class CastWatcher : IDisposable
             CurrentEncounter ??= Database.EncounterFromNamespace(encounter);
             if (seconds > cfg.NextMaxSeconds) { Next = null; return; }
             var text = DescribeEvent(ev);
-            if (!string.IsNullOrWhiteSpace(text)) Next = new NextInfo(text, DateTime.Now.AddSeconds(seconds), encounter);
+            if (!string.IsNullOrWhiteSpace(text))
+            {
+                Next = new NextInfo(text, DateTime.Now.AddSeconds(seconds), encounter);
+                Diagnostics.Add($"SIGUIENTE (BossMod): {text} en {seconds:0.0} s");
+            }
             Learned.OnCast(ZoneKey, id, InCombat); // seguimos grabando, por si acaso
             return;
         }
@@ -266,6 +273,7 @@ public sealed class CastWatcher : IDisposable
         var info = Resolve(aid, ignoreFilters: true);
         var t = info != null ? (info.Label != null ? $"► {info.Label}: {info.Text}" : info.Text) : GetActionName(aid);
         Next = new NextInfo(t, DateTime.Now.AddSeconds(inSecs), "aprendida");
+        Diagnostics.Add($"SIGUIENTE (aprendida): {t} en {inSecs:0.0} s");
     }
 
     /// <summary>Texto para un paso futuro: tu aviso o el de la base de datos; si el boss elige, las opciones posibles.</summary>
@@ -382,6 +390,7 @@ public sealed class CastWatcher : IDisposable
         var now = DateTime.Now;
         if ((now - lastDangerSound).TotalSeconds < 1.0) return; // varios AoE a la vez: un solo aviso
         lastDangerSound = now;
+        Diagnostics.Add($"ALARMA AoE: {npc.CastActionId} «{GetActionName(npc.CastActionId)}» (quedaban {remaining:0.0} s)");
         PlayDanger();
     }
 
@@ -397,6 +406,7 @@ public sealed class CastWatcher : IDisposable
         if (gazeSeen.Add(key) && (DateTime.Now - lastDangerSound).TotalSeconds >= 1.0)
         {
             lastDangerSound = DateTime.Now;
+            Diagnostics.Add($"ALARMA MIRADA: {npc.CastActionId} «{GetActionName(npc.CastActionId)}»");
             PlayDanger();
         }
     }
@@ -489,6 +499,7 @@ public sealed class CastWatcher : IDisposable
         if (CurrentEncounter != null && cfg.DisabledEncounters.Contains(CurrentEncounter)) return;
 
         var isMe = Events.IsMe(actorId);
+        Diagnostics.Add($"MARCADOR {markerId} sobre {Plugin.ObjectTable.SearchByEntityId(actorId)?.Name.TextValue ?? actorId.ToString()}{(isMe ? " (TÚ)" : "")} → {Extras.IconText(markerId, CurrentEncounter) ?? "sin nombre conocido"}");
         if (!isMe && !(cfg.MarkersForParty && Events.IsPartyMember(actorId))) return;
 
         var text = Extras.IconText(markerId, CurrentEncounter);
@@ -606,6 +617,8 @@ public sealed class CastWatcher : IDisposable
         }
 
         var spoken = info.Label != null ? $"{info.Label}: {info.Text}" : info.Text;
+        if (key == null || !key.StartsWith("status:", StringComparison.Ordinal))
+            Diagnostics.Add($"AVISO [{info.Cat}]: {spoken}{(target != null ? $" · {target}" : "")}");
         if (targetIsMe) spoken += ", sobre ti";
         // Si varios enemigos lanzan lo mismo a la vez, solo se avisa una vez por chat, mensaje o voz
         var now = DateTime.Now;

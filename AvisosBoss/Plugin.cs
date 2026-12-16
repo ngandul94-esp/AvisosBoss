@@ -23,6 +23,9 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IGameInteropProvider GameInterop { get; private set; } = null!;
     [PluginService] internal static IPartyList PartyList { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
+    [PluginService] internal static IDtrBar DtrBar { get; private set; } = null!;
+
+    private IDtrBarEntry? dtrEntry;
 
     private const string CommandName = "/avisos";
 
@@ -64,10 +67,11 @@ public sealed class Plugin : IDalamudPlugin
         WindowSystem.AddWindow(Summary);
         Watcher.FightEnded += OnFightEnded;
         Framework.Update += OnFrameworkUpdate;
+        UpdateServerBar();
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Abre los ajustes. '/avisos prueba': modo prueba. '/avisos fijar': fija o desbloquea el marco. '/avisos combate': activa o desactiva el combate actual. '/avisos chuleta': chuleta del combate. '/avisos resumen': resumen del último combate.",
+            HelpMessage = "Abre los ajustes. '/avisos on' y '/avisos off': encender o apagar el plugin. '/avisos informe': copiar un informe de problema. '/avisos prueba': modo prueba. '/avisos fijar': fija o desbloquea el marco. '/avisos combate': activa o desactiva el combate actual. '/avisos chuleta': chuleta del combate. '/avisos resumen': resumen del último combate.",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
@@ -85,6 +89,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandName);
         Framework.Update -= OnFrameworkUpdate;
         Watcher.FightEnded -= OnFightEnded;
+        dtrEntry?.Remove();
         Watcher.Dispose();
         Overrides.Save();
         Speech.Dispose();
@@ -98,6 +103,15 @@ public sealed class Plugin : IDalamudPlugin
                 TestMode = !TestMode;
                 if (TestMode) Watcher.Test(0);
                 ChatGui.Print(TestMode ? "[Avisos] Modo prueba activado: arrastra el marco donde quieras. Escribe /avisos prueba para terminar." : "[Avisos] Modo prueba desactivado: el marco solo saldrá cuando haya avisos.");
+                break;
+            case "on":
+                SetEnabled(true);
+                break;
+            case "off":
+                SetEnabled(false);
+                break;
+            case "informe":
+                MainWindow.RequestReport();
                 break;
             case "chuleta":
                 CheatSheet.Encounter = null;
@@ -129,6 +143,50 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     public void ToggleMainUi() => MainWindow.Toggle();
+
+    /// <summary>Enciende o apaga todos los avisos (sin tocar el resto de ajustes).</summary>
+    public void SetEnabled(bool on)
+    {
+        Configuration.Enabled = on;
+        Configuration.Save();
+        UpdateServerBar();
+        ChatGui.Print(on ? "[Avisos] Avisos de Boss activado." : "[Avisos] Avisos de Boss desactivado (escribe /avisos on o pulsa en la barra de arriba para volver a activarlo).");
+    }
+
+    /// <summary>Indicador en la barra de información del servidor (arriba, junto al minimapa).</summary>
+    public void UpdateServerBar()
+    {
+        try
+        {
+            if (!Configuration.ShowInServerBar)
+            {
+                dtrEntry?.Remove();
+                dtrEntry = null;
+                return;
+            }
+            dtrEntry ??= DtrBar.Get("Avisos de Boss");
+            var on = Configuration.Enabled;
+            dtrEntry.Text = new Dalamud.Game.Text.SeStringHandling.SeStringBuilder()
+                .AddText("Avisos: ")
+                .AddUiForeground(on ? (ushort)45 : (ushort)17)
+                .AddText(on ? "ON" : "OFF")
+                .AddUiForegroundOff()
+                .Build();
+            dtrEntry.Tooltip = on
+                ? "Avisos de Boss está activado.\nClic: desactivar · Clic derecho: abrir ajustes"
+                : "Avisos de Boss está desactivado.\nClic: activar · Clic derecho: abrir ajustes";
+            dtrEntry.OnClick = e =>
+            {
+                if (e.ClickType == Dalamud.Game.Gui.Dtr.MouseClickType.Right) MainWindow.Toggle();
+                else SetEnabled(!Configuration.Enabled);
+            };
+            dtrEntry.Shown = true;
+        }
+        catch (Exception e)
+        {
+            Log.Debug(e, "[Avisos] No se pudo actualizar la barra del servidor");
+        }
+    }
 
     private void OnFrameworkUpdate(IFramework framework)
     {

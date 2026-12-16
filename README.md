@@ -23,6 +23,9 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 - **Debuffs de bosses sobre ti** (Doom, vulnerabilidades…): como en el juego, el icono del estado con el tiempo dentro, a la derecha o debajo de los avisos (o, si lo prefieres, como un aviso más con texto y barra).
 - **Línea de tiempo aprendida**: en los combates sin línea de tiempo de BossMod (mazmorras, trials normales…), el plugin apunta lo que hace el boss y, desde el segundo intento, avisa de lo siguiente.
 - **Desactivar por combate**: pestaña *Combates* o `/avisos combate` para apagar los avisos de un combate que ya te sabes.
+- **Interruptor general**: `/avisos on` y `/avisos off`, o pulsa en **«Avisos: ON/OFF»** en la barra de arriba, junto al minimapa (clic derecho: abre los ajustes). Apagado no se ve el marco ni suena nada.
+- **Icono de la habilidad** delante de cada aviso, el mismo que usa el juego (se puede quitar en *Aspecto*).
+- **Informar de un problema**: botón arriba en los ajustes o `/avisos informe`. Copia al portapapeles lo que ha pasado en los últimos 2 minutos (casteos, avisos, alarmas, marcadores, tu posición) para pegarlo y que se pueda corregir. No se envía nada a ningún sitio salvo que tú lo pegues.
 - Los nombres de las mecánicas con elección salen como en el juego.
 - Opcional: mensaje del juego en el centro, chat o voz.
 
@@ -45,6 +48,8 @@ Las actualizaciones llegan solas desde Dalamud, como cualquier otro plugin.
 | Comando | Qué hace |
 |---|---|
 | `/avisos` | Abre la ventana de ajustes |
+| `/avisos on` / `/avisos off` | Enciende o apaga todos los avisos (también desde la barra de arriba, junto al minimapa) |
+| `/avisos informe` | Copia al portapapeles un informe de lo que ha pasado en los últimos 2 minutos |
 | `/avisos prueba` | Activa o desactiva el **modo prueba**: el marco se ve siempre (con un aviso de ejemplo) para colocarlo y probar colores. Fuera de este modo, el marco solo aparece cuando hay un aviso |
 | `/avisos combate` | Activa o desactiva los avisos del combate en el que estás |
 | `/avisos chuleta` | Abre o cierra la chuleta del combate |
