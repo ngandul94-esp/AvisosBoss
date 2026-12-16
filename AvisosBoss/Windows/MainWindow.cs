@@ -42,25 +42,40 @@ public sealed class MainWindow : Window
 
         using var tabs = ImRaii.TabBar("tabs");
         if (!tabs) return;
-        using (var tab = ImRaii.TabItem("Ajustes")) if (tab) DrawSettings();
-        using (var tab = ImRaii.TabItem("Avisos")) if (tab) DrawBrowser();
-        using (var tab = ImRaii.TabItem("Combates")) if (tab) DrawEncounters();
-        using (var tab = ImRaii.TabItem("Registro")) if (tab) DrawLog();
+        Tab("Comportamiento", DrawBehavior);
+        Tab("Aspecto", DrawLook);
+        Tab("Tipos y colores", DrawTypes);
+        Tab("Sonido y mensajes", DrawSound);
+        Tab("Personalizar avisos", DrawBrowser);
+        Tab("Combates", DrawEncounters);
+        Tab("Registro", DrawLog);
     }
 
-    // ================= Ajustes =================
+    // Cada pestaña dibuja dentro de su propio panel con barra de desplazamiento
+    private static void Tab(string name, System.Action draw)
+    {
+        using var tab = ImRaii.TabItem(name);
+        if (!tab) return;
+        using var child = ImRaii.Child($"##{name}", Vector2.Zero, false);
+        if (child) draw();
+    }
 
-    private void DrawSettings()
+    private void Save(bool changed)
+    {
+        if (changed) plugin.Configuration.Save();
+    }
+
+    // ================= Comportamiento =================
+
+    private void DrawBehavior()
     {
         var cfg = plugin.Configuration;
         var changed = false;
 
-        ImGui.TextDisabled($"Base de datos: {Database.Shapes.Count} habilidades descritas y {Database.Variants.Count} con elección. Tus cambios: {plugin.Overrides.Count}.");
-        ImGui.Spacing();
-
         Header("Cuándo avisar");
         changed |= Check("Solo dentro de contenido (mazmorras, trials, raids...)", cfg.OnlyInDuty, v => cfg.OnlyInDuty = v);
         var min = cfg.MinCastTime;
+        ImGui.SetNextItemWidth(220);
         if (ImGui.SliderFloat("Casteo mínimo para avisar", ref min, 0f, 6f, "%.1f s")) { cfg.MinCastTime = min; changed = true; }
         Tooltip("Los casteos más cortos suelen ser el golpe final de algo ya avisado. Tus avisos propios salen siempre.");
         changed |= Check("Describir también las habilidades que no están en la base de datos (a partir de los datos del juego)", cfg.UseGameDataFallback, v => cfg.UseGameDataFallback = v);
@@ -68,11 +83,8 @@ public sealed class MainWindow : Window
         Header("A quién apunta y según tu rol");
         changed |= Check("Decir a quién apunta el ataque («¡SOBRE TI!» o el nombre del jugador)", cfg.ShowCastTarget, v => cfg.ShowCastTarget = v);
         ImGui.TextUnformatted("Tankbusters:");
-        ImGui.SameLine();
         if (ImGui.RadioButton("Igual para todos", cfg.TankbusterMode == TankbusterMode.Everyone)) { cfg.TankbusterMode = TankbusterMode.Everyone; changed = true; }
-        ImGui.SameLine();
         if (ImGui.RadioButton("Grandes si soy tanque, pequeños si no", cfg.TankbusterMode == TankbusterMode.BigForTanks)) { cfg.TankbusterMode = TankbusterMode.BigForTanks; changed = true; }
-        ImGui.SameLine();
         if (ImGui.RadioButton("Solo si soy tanque", cfg.TankbusterMode == TankbusterMode.OnlyTanks)) { cfg.TankbusterMode = TankbusterMode.OnlyTanks; changed = true; }
 
         Header("Marcadores sobre la cabeza y tethers");
@@ -81,27 +93,34 @@ public sealed class MainWindow : Window
         changed |= Check("Avisar también de los que caen sobre otros de mi grupo (si no, solo los míos)", cfg.MarkersForParty, v => cfg.MarkersForParty = v);
         changed |= Check("Avisar también de marcadores y tethers sin nombre conocido («Marcador 123»)", cfg.ShowUnknownMarkers, v => cfg.ShowUnknownMarkers = v);
         var ms = cfg.MarkerSeconds;
+        ImGui.SetNextItemWidth(220);
         if (ImGui.SliderFloat("Segundos que se ve un aviso de marcador", ref ms, 2f, 15f, "%.0f s")) { cfg.MarkerSeconds = ms; changed = true; }
 
-        Header("Qué avisar y en qué color");
-        foreach (var (id, label, _) in Configuration.CategoryDefaults)
+        Header("Siguiente mecánica");
+        ImGui.TextWrapped($"En los {plugin.Watcher.Timelines.Count} combates con línea de tiempo (extremes, savages, ultimates, alliance raids...) avisa de lo que hará el boss después. Se activa o se le cambia el color en «Tipos y colores».");
+        var nextMax = cfg.NextMaxSeconds;
+        ImGui.SetNextItemWidth(220);
+        if (ImGui.SliderFloat("Avisar si falta como mucho", ref nextMax, 5f, 90f, "%.0f s")) { cfg.NextMaxSeconds = nextMax; changed = true; }
+        changed |= Check("En combates sin línea de tiempo, aprenderla de mis intentos (a partir del segundo intento)", cfg.UseLearnedTimelines, v => cfg.UseLearnedTimelines = v);
+        ImGui.TextDisabled($"Zonas aprendidas: {plugin.Watcher.Learned.Count}.");
+        if (plugin.Watcher.Learned.HasZone(CastWatcher.ZoneKey))
         {
-            var style = cfg.Category(id);
-            using var pid = ImRaii.PushId(id);
-            var on = style.Enabled;
-            if (ImGui.Checkbox("##on", ref on)) { style.Enabled = on; changed = true; }
             ImGui.SameLine();
-            var col = style.Color;
-            if (ImGui.ColorEdit4(label, ref col, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar)) { style.Color = col; changed = true; }
+            if (ImGui.SmallButton("Olvidar la de esta zona")) plugin.Watcher.Learned.Forget(CastWatcher.ZoneKey);
         }
 
-        Header("Texto en pantalla");
+        Save(changed);
+    }
+
+    // ================= Aspecto =================
+
+    private void DrawLook()
+    {
+        var cfg = plugin.Configuration;
+        var changed = false;
+
+        Header("Marco de avisos");
         changed |= Check("Mostrar avisos en pantalla", cfg.ShowOverlay, v => cfg.ShowOverlay = v);
-        var scale = cfg.OverlayScale;
-        if (ImGui.SliderFloat("Tamaño del texto", ref scale, 1f, 5f, "%.1fx")) { cfg.OverlayScale = scale; changed = true; }
-        var linger = cfg.LingerSeconds;
-        if (ImGui.SliderFloat("Segundos visibles tras el casteo", ref linger, 0f, 5f, "%.1f s")) { cfg.LingerSeconds = linger; changed = true; }
-        changed |= Check("Barra con el tiempo de casteo", cfg.ShowCastBar, v => cfg.ShowCastBar = v);
         var test = plugin.TestMode;
         if (ImGui.Checkbox("Modo prueba (ver el marco siempre para colocarlo y probar los colores)", ref test))
         {
@@ -133,72 +152,110 @@ public sealed class MainWindow : Window
         }
         if (!cfg.OverlayLocked) ImGui.TextDisabled("Sin fijar, el marco se puede arrastrar cuando sale un aviso. Para colocarlo con calma, usa el modo prueba.");
 
-        Header("Fondo del marco de avisos");
+        Header("Texto");
+        var scale = cfg.OverlayScale;
+        ImGui.SetNextItemWidth(220);
+        if (ImGui.SliderFloat("Tamaño del texto", ref scale, 1f, 5f, "%.1fx")) { cfg.OverlayScale = scale; changed = true; }
+        var linger = cfg.LingerSeconds;
+        ImGui.SetNextItemWidth(220);
+        if (ImGui.SliderFloat("Segundos visibles tras el casteo", ref linger, 0f, 5f, "%.1f s")) { cfg.LingerSeconds = linger; changed = true; }
+        var nextScale = cfg.NextScale;
+        ImGui.SetNextItemWidth(220);
+        if (ImGui.SliderFloat("Tamaño de la línea «Siguiente»", ref nextScale, 0.3f, 1.5f, "%.1fx")) { cfg.NextScale = nextScale; changed = true; }
+
+        Header("Fondo del marco");
         var bg = cfg.OverlayBackground;
         if (ImGui.ColorEdit4("Color de fondo (la barra de abajo es la transparencia; al mínimo, sin fondo)", ref bg, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf)) { cfg.OverlayBackground = bg; changed = true; }
         var rounding = cfg.OverlayRounding;
+        ImGui.SetNextItemWidth(220);
         if (ImGui.SliderFloat("Esquinas redondeadas", ref rounding, 0f, 20f, "%.0f")) { cfg.OverlayRounding = rounding; changed = true; }
 
-        Header("Barra de casteo de cada habilidad");
-        changed |= Check("Usar el color del aviso para la barra", cfg.BarUseCalloutColor, v => cfg.BarUseCalloutColor = v);
-        using (ImRaii.Disabled(cfg.BarUseCalloutColor))
+        Header("Barra de casteo");
+        changed |= Check("Mostrar la barra con el tiempo de casteo", cfg.ShowCastBar, v => cfg.ShowCastBar = v);
+        using (ImRaii.Disabled(!cfg.ShowCastBar))
         {
-            var fill = cfg.BarFillColor;
-            if (ImGui.ColorEdit4("Color de la barra", ref fill, ImGuiColorEditFlags.AlphaBar)) { cfg.BarFillColor = fill; changed = true; }
-        }
-        var barBg = cfg.BarBackground;
-        if (ImGui.ColorEdit4("Fondo de la barra", ref barBg, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf)) { cfg.BarBackground = barBg; changed = true; }
-        var barText = cfg.BarTextColor;
-        if (ImGui.ColorEdit4("Texto de la barra (habilidad y segundos)", ref barText, ImGuiColorEditFlags.AlphaBar)) { cfg.BarTextColor = barText; changed = true; }
-        var barW = cfg.BarWidth;
-        if (ImGui.SliderFloat("Ancho de la barra", ref barW, 80f, 800f, "%.0f")) { cfg.BarWidth = barW; changed = true; }
-        var barH = cfg.BarHeight;
-        if (ImGui.SliderFloat("Alto de la barra", ref barH, 0f, 60f, barH <= 0 ? "automático" : "%.0f")) { cfg.BarHeight = barH < 2 ? 0 : barH; changed = true; }
-        if (ImGui.Button("Restaurar fondo y barra"))
-        {
-            cfg.ResetFrameStyle();
-            changed = true;
-        }
-        ImGui.SameLine();
-        if (ImGui.Button("Probar##marco")) plugin.Watcher.Test(0);
-
-        Header("Siguiente mecánica");
-        ImGui.TextWrapped($"En los {plugin.Watcher.Timelines.Count} combates con línea de tiempo (extremes, savages, ultimates, alliance raids...) avisa de lo que hará el boss después. Actívalo o cámbiale el color en «Qué avisar».");
-        var nextMax = cfg.NextMaxSeconds;
-        if (ImGui.SliderFloat("Avisar si falta como mucho", ref nextMax, 5f, 90f, "%.0f s")) { cfg.NextMaxSeconds = nextMax; changed = true; }
-        changed |= Check("En combates sin línea de tiempo, aprenderla de mis intentos (a partir del segundo intento)", cfg.UseLearnedTimelines, v => cfg.UseLearnedTimelines = v);
-        ImGui.TextDisabled($"Zonas aprendidas: {plugin.Watcher.Learned.Count}.");
-        if (plugin.Watcher.Learned.HasZone(CastWatcher.ZoneKey))
-        {
-            ImGui.SameLine();
-            if (ImGui.SmallButton("Olvidar la de esta zona")) plugin.Watcher.Learned.Forget(CastWatcher.ZoneKey);
-        }
-        var nextScale = cfg.NextScale;
-        if (ImGui.SliderFloat("Tamaño de la línea «Siguiente»", ref nextScale, 0.3f, 1.5f, "%.1fx")) { cfg.NextScale = nextScale; changed = true; }
-
-        Header("Otros avisos");
-        changed |= Check("Mensaje del juego en el centro de la pantalla", cfg.ShowToast, v => cfg.ShowToast = v);
-        changed |= Check("Escribirlo en el chat (solo lo ves tú)", cfg.EchoToChat, v => cfg.EchoToChat = v);
-        changed |= Check("Leerlo en voz alta (voz de Windows)", cfg.UseTts, v => cfg.UseTts = v);
-        if (cfg.UseTts)
-        {
-            using var indent = ImRaii.PushIndent(20f, true);
-            var rate = cfg.TtsRate;
-            if (ImGui.SliderInt("Velocidad de la voz", ref rate, -5, 10)) { cfg.TtsRate = rate; changed = true; }
-            var vol = cfg.TtsVolume;
-            if (ImGui.SliderInt("Volumen", ref vol, 0, 100)) { cfg.TtsVolume = vol; changed = true; }
-            if (plugin.Speech.VoiceName != null) ImGui.TextDisabled($"Voz: {plugin.Speech.VoiceName}");
-            if (plugin.Speech.LastError != null) ImGui.TextColored(ErrorColor, $"La voz no funciona en este equipo: {plugin.Speech.LastError}");
+            changed |= Check("Usar el color del aviso para la barra", cfg.BarUseCalloutColor, v => cfg.BarUseCalloutColor = v);
+            using (ImRaii.Disabled(cfg.BarUseCalloutColor))
+            {
+                var fill = cfg.BarFillColor;
+                if (ImGui.ColorEdit4("Color de la barra", ref fill, ImGuiColorEditFlags.AlphaBar)) { cfg.BarFillColor = fill; changed = true; }
+            }
+            var barBg = cfg.BarBackground;
+            if (ImGui.ColorEdit4("Fondo de la barra", ref barBg, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf)) { cfg.BarBackground = barBg; changed = true; }
+            var barText = cfg.BarTextColor;
+            if (ImGui.ColorEdit4("Texto de la barra (habilidad y segundos)", ref barText, ImGuiColorEditFlags.AlphaBar)) { cfg.BarTextColor = barText; changed = true; }
+            var barW = cfg.BarWidth;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Ancho de la barra", ref barW, 80f, 800f, "%.0f")) { cfg.BarWidth = barW; changed = true; }
+            var barH = cfg.BarHeight;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Alto de la barra", ref barH, 0f, 60f, barH <= 0 ? "automático" : "%.0f")) { cfg.BarHeight = barH < 2 ? 0 : barH; changed = true; }
         }
 
         ImGui.Spacing();
-        if (ImGui.Button("Probar aviso")) plugin.Watcher.Test(0);
+        ImGui.Separator();
+        if (ImGui.Button("Restaurar fondo y barra")) { cfg.ResetFrameStyle(); changed = true; }
         ImGui.SameLine();
-        if (ImGui.Button("Abrir carpeta de mis avisos")) OpenFolder(Path.GetDirectoryName(plugin.Overrides.FilePath)!);
-        ImGui.SameLine();
-        if (ImGui.Button("Recargar mis avisos")) plugin.Overrides.Load();
+        if (ImGui.Button("Probar aviso##aspecto")) plugin.Watcher.Test(0);
 
-        if (changed) cfg.Save();
+        Save(changed);
+    }
+
+    // ================= Tipos y colores =================
+
+    private void DrawTypes()
+    {
+        var cfg = plugin.Configuration;
+        var changed = false;
+
+        Header("Qué tipos de aviso mostrar y en qué color");
+        ImGui.TextDisabled("Desmarca un tipo para no verlo. El color se usa en el texto (y en la barra, si así lo eliges en «Aspecto»).");
+        ImGui.Spacing();
+        foreach (var (id, label, _) in Configuration.CategoryDefaults)
+        {
+            var style = cfg.Category(id);
+            using var pid = ImRaii.PushId(id);
+            var on = style.Enabled;
+            if (ImGui.Checkbox("##on", ref on)) { style.Enabled = on; changed = true; }
+            ImGui.SameLine();
+            var col = style.Color;
+            if (ImGui.ColorEdit4(label, ref col, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar)) { style.Color = col; changed = true; }
+        }
+
+        Save(changed);
+    }
+
+    // ================= Sonido y mensajes =================
+
+    private void DrawSound()
+    {
+        var cfg = plugin.Configuration;
+        var changed = false;
+
+        Header("Además del texto en pantalla");
+        changed |= Check("Mensaje del juego en el centro de la pantalla", cfg.ShowToast, v => cfg.ShowToast = v);
+        changed |= Check("Escribirlo en el chat (solo lo ves tú)", cfg.EchoToChat, v => cfg.EchoToChat = v);
+
+        Header("Voz");
+        changed |= Check("Leer los avisos en voz alta (voz de Windows)", cfg.UseTts, v => cfg.UseTts = v);
+        using (ImRaii.Disabled(!cfg.UseTts))
+        {
+            var rate = cfg.TtsRate;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderInt("Velocidad de la voz", ref rate, -5, 10)) { cfg.TtsRate = rate; changed = true; }
+            var vol = cfg.TtsVolume;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderInt("Volumen", ref vol, 0, 100)) { cfg.TtsVolume = vol; changed = true; }
+        }
+        if (plugin.Speech.VoiceName != null) ImGui.TextDisabled($"Voz: {plugin.Speech.VoiceName}");
+        if (plugin.Speech.LastError != null) ImGui.TextColored(ErrorColor, $"La voz no funciona en este equipo: {plugin.Speech.LastError}");
+        ImGui.TextDisabled("Para que hable en español, instala una voz en español en Windows (Configuración → Hora e idioma → Voz).");
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        if (ImGui.Button("Probar aviso##sonido")) plugin.Watcher.Test(0);
+
+        Save(changed);
     }
 
     private static void Header(string text)
@@ -224,6 +281,11 @@ public sealed class MainWindow : Window
 
     private void DrawBrowser()
     {
+        ImGui.TextDisabled($"Base de datos: {Database.Shapes.Count} habilidades descritas y {Database.Variants.Count} con elección. Tus cambios: {plugin.Overrides.Count}.");
+        if (ImGui.SmallButton("Abrir carpeta de mis avisos")) OpenFolder(Path.GetDirectoryName(plugin.Overrides.FilePath)!);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Recargar mis avisos")) plugin.Overrides.Load();
+        ImGui.Spacing();
         ImGui.TextWrapped("Busca por combate, habilidad o texto (p. ej. \"Kamlanaut\", \"Ex2\", \"donut\"). Escribe tu texto para cambiar el aviso; déjalo vacío para usar el de serie.");
 
         ImGui.SetNextItemWidth(300);

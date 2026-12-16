@@ -43,11 +43,15 @@ Las actualizaciones llegan solas desde Dalamud, como cualquier otro plugin.
 | `/avisos combate` | Activa o desactiva los avisos del combate en el que estás |
 | `/avisos fijar` | Fija o desbloquea el marco de avisos. Fijado no recibe clics y se ve según *Cuándo se ve el marco fijado* (por defecto, solo en combate) |
 
-La ventana tiene tres pestañas:
+La ventana (`/avisos`) está organizada en pestañas:
 
-- **Ajustes**: cuándo avisar (solo en contenido, casteo mínimo), qué tipos de aviso mostrar y en qué color (elección del boss, raidwide, tankbuster, juntarse/separarse, enrage, zonas de daño…), tamaño del texto, color y transparencia del fondo del marco, colores y tamaño de la barra de casteo, mensaje/chat/voz.
-- **Avisos**: buscador de toda la base de datos (por combate, habilidad o texto). En cada habilidad puedes poner **tu texto**, **color**, **tamaño**, **ocultarla** o **probarla**.
-- **Registro**: lo que han lanzado los enemigos hace un momento, con el aviso que ha salido. Desde aquí puedes cambiarlo o añadir un aviso a una habilidad que no tenga.
+- **Comportamiento**: cuándo avisar (solo en contenido, casteo mínimo), a quién apunta y según tu rol (tankbusters), marcadores y tethers, y la siguiente mecánica (incluida la línea de tiempo aprendida).
+- **Aspecto**: el marco (modo prueba, fijarlo y cuándo se ve), el tamaño del texto, el fondo del marco y la barra de casteo (colores y tamaño).
+- **Tipos y colores**: qué tipos de aviso ver (elección del boss, raidwide, tankbuster, juntarse/separarse, marcadores, tethers, debuffs, siguiente mecánica…) y en qué color.
+- **Sonido y mensajes**: mensaje en el centro de la pantalla, chat y voz.
+- **Personalizar avisos**: buscador de toda la base de datos. En cada habilidad puedes poner **tu texto**, **color**, **tamaño**, **ocultarla** o **probarla**.
+- **Combates**: desactivar los avisos de un combate (el actual o cualquiera, con buscador).
+- **Registro**: lo que han lanzado los enemigos hace un momento, para cambiar o añadir avisos sobre la marcha.
 
 Tus cambios se guardan en `mis_avisos.json` (botón *Abrir carpeta de mis avisos*), para hacer copia o compartirlos.
 
@@ -65,7 +69,7 @@ Todo lo hace GitHub; no hace falta instalar nada en tu ordenador.
 
 Cada vez que subes cambios, el workflow **Compilar** comprueba que el plugin compila; si algo falla lo verás en la pestaña **Actions** con una ✗ roja.
 
-**Actualización automática:** cada lunes, GitHub descarga la última versión de BossMod, regenera la base de datos y, **solo si ha cambiado algo**, publica sola una versión nueva (subiendo el último número, por ejemplo 1.3.0 → 1.3.1). No tienes que hacer nada. GitHub desactiva las tareas programadas de los repositorios sin actividad durante 60 días; si pasa, se reactiva en *Actions → Publicar versión → Enable workflow*.
+**Actualización automática:** cada miércoles, GitHub descarga la última versión de BossMod, regenera la base de datos y, **solo si ha cambiado algo**, publica sola una versión nueva (subiendo el último número, por ejemplo 1.3.0 → 1.3.1). No tienes que hacer nada. GitHub desactiva las tareas programadas de los repositorios sin actividad durante 60 días; si pasa, se reactiva en *Actions → Publicar versión → Enable workflow*.
 
 **Cuándo publicar una versión nueva:**
 - **Tras un parche del juego que cambie la API de Dalamud** (normalmente en las expansiones y algunos parches .x): Dalamud desactivará el plugin hasta que se publique una versión compilada con la API nueva. Si `Dalamud.NET.Sdk` cambia de versión, actualiza el número en `AvisosBoss/AvisosBoss.csproj` (primera línea) y publica.

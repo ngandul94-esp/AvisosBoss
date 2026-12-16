@@ -5,9 +5,9 @@
 name: Publicar versión
 
 on:
-  # Cada lunes a las 05:17 (UTC): actualiza la base de datos con BossMod y publica solo si ha cambiado algo
+  # Cada miércoles a las 05:17 (UTC): actualiza la base de datos con BossMod y publica solo si ha cambiado algo
   schedule:
-    - cron: "17 5 * * 1"
+    - cron: "17 5 * * 3"
   workflow_dispatch:
     inputs:
       plugin:
