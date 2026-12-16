@@ -51,6 +51,13 @@ public sealed class CheatSheetWindow : Window
     /// <summary>Lo especial de un combate (se usa aquí y en la pestaña Combates).</summary>
     public static void DrawDetails(EncounterInfo e, Configuration cfg)
     {
+        var deaths = Deaths.Top(e.Key, 3);
+        if (deaths.Count > 0)
+        {
+            ImGui.TextColored(new Vector4(1f, 0.45f, 0.45f, 1f), $"Donde más mueres ({Deaths.Total(e.Key)} muertes):");
+            ImGui.SameLine();
+            ImGui.TextWrapped(string.Join(" · ", deaths.ConvertAll(d => $"{d.Cause} ({d.Count})")));
+        }
         if (e.TimelineSteps > 0) ImGui.TextUnformatted($"Línea de tiempo de BossMod: {e.TimelineSteps} pasos (avisa de lo «Siguiente»).");
         else ImGui.TextDisabled("Sin línea de tiempo de BossMod: el plugin la aprenderá de tus intentos.");
 

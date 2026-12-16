@@ -34,10 +34,15 @@ public sealed class SummaryWindow : Window
         var inside = 0;
         var total = 0;
         foreach (var st in s.Stats) { inside += st.Inside; total += st.Inside + st.Dodged; }
-        ImGui.TextWrapped(inside == 0
+        if (total > 0) ImGui.TextWrapped(inside == 0
             ? $"¡Perfecto! Esquivaste los {total} AoE que se pudieron calcular."
             : $"Estabas dentro de {inside} de {total} AoE cuando cayeron. Los que más te pillaron están arriba.");
         ImGui.TextDisabled("«Dentro» no siempre es daño: puede que llevaras mitigación o invulnerabilidad.");
+        if (s.Deaths.Count > 0)
+            ImGui.TextColored(new Vector4(1f, 0.45f, 0.45f, 1f), $"Has muerto {s.Deaths.Count} {(s.Deaths.Count == 1 ? "vez" : "veces")}: {string.Join(", ", s.Deaths)}");
+        var top = Deaths.Top(s.Encounter ?? plugin.Watcher.FightKey, 3);
+        if (top.Count > 0)
+            ImGui.TextWrapped("Donde más mueres en este combate: " + string.Join(" · ", top.ConvertAll(t => $"{t.Cause} ({t.Count})")));
         ImGui.Separator();
 
         using var table = ImRaii.Table("resumen", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.Borders | ImGuiTableFlags.ScrollY);

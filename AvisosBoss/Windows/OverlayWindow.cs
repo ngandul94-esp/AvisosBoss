@@ -128,7 +128,7 @@ public sealed class OverlayWindow : Window
         // Peligro: estás dentro de un AoE que va a caer
         if (danger)
         {
-            ImGui.SetWindowFontScale(cfg.OverlayScale * 1.1f);
+            ImGui.SetWindowFontScale(Deck.Scale(cfg) * 1.1f);
             var blink = (DateTime.Now.Millisecond / 250) % 2 == 0;
             ImGui.TextColored(blink ? new Vector4(1f, 0.15f, 0.15f, 1f) : new Vector4(1f, 0.55f, 0.2f, 1f),
                 $"¡ESTÁS DENTRO DEL AoE!  {plugin.Watcher.DangerRemaining:0.0} s");
@@ -138,16 +138,26 @@ public sealed class OverlayWindow : Window
         // Mirada: estás mirando hacia algo que no debes mirar
         if (gaze)
         {
-            ImGui.SetWindowFontScale(cfg.OverlayScale * 1.1f);
+            ImGui.SetWindowFontScale(Deck.Scale(cfg) * 1.1f);
             var blink = (DateTime.Now.Millisecond / 250) % 2 == 0;
             ImGui.TextColored(blink ? new Vector4(1f, 0.15f, 0.15f, 1f) : new Vector4(1f, 0.85f, 0.2f, 1f), "¡NO LO MIRES! Date la vuelta");
             ImGui.SetWindowFontScale(1f);
         }
 
-        foreach (var l in lines)
+        // En la Deck, como mucho N avisos a la vez: los que van a caer antes
+        var shown = lines;
+        var max = Deck.MaxLines(cfg);
+        if (max > 0 && lines.Count > max)
+        {
+            shown = new List<Line>(lines);
+            shown.Sort((a, b) => a.Remaining.CompareTo(b.Remaining));
+            shown.RemoveRange(max, shown.Count - max);
+        }
+        foreach (var l in shown)
         {
             var text = l.Label != null ? $"► {l.Label}: {string.Join(" / ", l.Values)}" : l.Text;
-            ImGui.SetWindowFontScale(cfg.OverlayScale * l.Scale);
+            if (Deck.ShortTexts(cfg)) text = l.Label != null ? string.Join(" / ", l.Values).ToUpperInvariant() : ShortText.Of(text);
+            ImGui.SetWindowFontScale(Deck.Scale(cfg) * l.Scale);
             if (cfg.ShowActionIcons && l.IconId != 0)
             {
                 var hgt = ImGui.GetTextLineHeight();
@@ -186,8 +196,8 @@ public sealed class OverlayWindow : Window
         {
             var secs = (next.At - DateTime.Now).TotalSeconds;
             var when = secs > 0.5 ? $"en {secs:0} s" : "ya";
-            ImGui.SetWindowFontScale(cfg.OverlayScale * cfg.NextScale);
-            ImGui.TextColored(cfg.Category("next").Color, $"Siguiente: {next.Text} · {when}");
+            ImGui.SetWindowFontScale(Deck.Scale(cfg) * cfg.NextScale);
+            ImGui.TextColored(cfg.Category("next").Color, Deck.ShortTexts(cfg) ? $"Luego: {ShortText.Of(next.Text)} · {when}" : $"Siguiente: {next.Text} · {when}");
         }
         ImGui.SetWindowFontScale(1f);
     }

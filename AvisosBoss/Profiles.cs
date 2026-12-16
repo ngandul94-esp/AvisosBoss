@@ -24,7 +24,7 @@ public static class Profiles
     };
 
     // Ajustes que NO forman parte de un perfil (son comunes a todos)
-    private static readonly string[] NotInProfile = { "Version", "Profiles", "ProfileRules", "ActiveProfile", "DisabledEncounters" };
+    private static readonly string[] NotInProfile = { "Version", "Profiles", "ProfileRules", "ActiveProfile", "DisabledEncounters", "DeckAdjust", "DeckMode", "DeckScale", "DeckShortTexts", "DeckMaxLines" };
 
     private static readonly JsonSerializerOptions Json = new() { IncludeFields = true };
 

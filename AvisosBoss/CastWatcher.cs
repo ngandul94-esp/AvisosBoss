@@ -39,7 +39,7 @@ public sealed class FightStat
 }
 
 /// <summary>Resumen de un combate (o wipe).</summary>
-public sealed record FightSummary(string? Encounter, TimeSpan Duration, List<FightStat> Stats);
+public sealed record FightSummary(string? Encounter, TimeSpan Duration, List<FightStat> Stats, List<string> Deaths);
 
 /// <summary>Un debuff de boss que tienes encima ahora (para dibujarlo como icono).</summary>
 public readonly record struct DebuffNow(uint StatusId, uint IconId, string Name, float Remaining, int Stacks, Vector4 Color);
@@ -95,6 +95,13 @@ public sealed class CastWatcher : IDisposable
     private DateTime fightStart;
     private DateTime lastInCombat;
     public FightSummary? LastSummary { get; private set; }
+    private readonly Dictionary<(ulong, uint), (uint Aid, string Name)> castingInfo = new();
+    private readonly List<(DateTime Time, string Name, bool Inside)> recentEnds = new();
+    private readonly List<string> fightDeaths = new();
+    private bool wasDead;
+
+    /// <summary>Clave del combate para el registro de muertes.</summary>
+    public string FightKey => CurrentEncounter ?? $"zona:{ZoneKey}";
     public event Action<FightSummary>? FightEnded;
 
     /// <summary>¿Estás ahora dentro de un AoE que se está casteando? Y cuánto le falta al más próximo.</summary>
@@ -172,10 +179,19 @@ public sealed class CastWatcher : IDisposable
 
                 var key = (npc.GameObjectId, npc.CastActionId);
                 castingNow.Add(key);
+                if (!castingInfo.ContainsKey(key)) castingInfo[key] = (npc.CastActionId, GetActionName(npc.CastActionId));
                 if (announced.Add(key)) OnCastStarted(npc);
                 if (cfg.DangerEnabled && me != null) CheckDanger(npc, key, me.Position);
                 if (cfg.GazeEnabled && me != null) CheckGaze(npc, key, me);
             }
+            // Casteos que acaban de terminar (todos): para saber con qué mueres
+            foreach (var (k, v) in castingInfo)
+                if (!castingNow.Contains(k))
+                    recentEnds.Add((DateTime.Now, v.Name, insideBefore.TryGetValue(k, out var inside) && inside));
+            foreach (var k in new List<(ulong, uint)>(castingInfo.Keys)) if (!castingNow.Contains(k)) castingInfo.Remove(k);
+            recentEnds.RemoveAll(e => (DateTime.Now - e.Time).TotalSeconds > 6);
+            CheckDeath(me);
+
             announced.IntersectWith(castingNow);
             dangerSeen.IntersectWith(castingNow);
             gazeSeen.IntersectWith(castingNow);
@@ -454,6 +470,26 @@ public sealed class CastWatcher : IDisposable
 
     // ================= Resumen del combate =================
 
+    private void CheckDeath(IGameObject? me)
+    {
+        if (me is not ICharacter ch) return;
+        var dead = ch.IsDead || ch.CurrentHp == 0;
+        if (dead && !wasDead && (fightActive || InCombat) && plugin.Configuration.TrackDeaths)
+        {
+            var now = DateTime.Now;
+            string? cause = null;
+            for (var i = recentEnds.Count - 1; i >= 0 && cause == null; --i)
+                if (recentEnds[i].Inside && (now - recentEnds[i].Time).TotalSeconds <= 3) cause = recentEnds[i].Name;
+            for (var i = recentEnds.Count - 1; i >= 0 && cause == null; --i)
+                if ((now - recentEnds[i].Time).TotalSeconds <= 3) cause = recentEnds[i].Name;
+            cause ??= "Causa desconocida";
+            fightDeaths.Add(cause);
+            Deaths.Add(FightKey, cause);
+            Diagnostics.Add($"MUERTE: probablemente por «{cause}»");
+        }
+        wasDead = dead;
+    }
+
     private void TrackFight()
     {
         var now = DateTime.Now;
@@ -465,14 +501,15 @@ public sealed class CastWatcher : IDisposable
                 fightActive = true;
                 fightStart = now;
                 FightStats.Clear();
+                fightDeaths.Clear();
             }
             return;
         }
         if (fightActive && (now - lastInCombat).TotalSeconds > 3)
         {
             fightActive = false;
-            if (FightStats.Count == 0) return;
-            var summary = new FightSummary(CurrentEncounter, now - fightStart, new List<FightStat>(FightStats.Values));
+            if (FightStats.Count == 0 && fightDeaths.Count == 0) return;
+            var summary = new FightSummary(CurrentEncounter, now - fightStart, new List<FightStat>(FightStats.Values), new List<string>(fightDeaths));
             summary.Stats.Sort((a, b) => b.Inside != a.Inside ? b.Inside.CompareTo(a.Inside) : b.Dodged.CompareTo(a.Dodged));
             LastSummary = summary;
             FightEnded?.Invoke(summary);

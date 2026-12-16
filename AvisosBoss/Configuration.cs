@@ -77,6 +77,15 @@ public class Configuration : IPluginConfiguration
     public bool Enabled { get; set; } = true;
     public bool ShowInServerBar { get; set; } = true;
     public bool ShowActionIcons { get; set; } = true;      // icono de la habilidad delante del aviso
+    public bool ShortTexts { get; set; } = false;          // solo la palabra clave («CONO», «JUNTA»...)
+    public bool TrackDeaths { get; set; } = true;          // apuntar con qué mueres
+
+    // Steam Deck: se aplica solo allí, encima de los ajustes y perfiles
+    public bool DeckAdjust { get; set; } = true;
+    public DeckMode DeckMode { get; set; } = DeckMode.Auto;
+    public float DeckScale { get; set; } = 1.6f;
+    public bool DeckShortTexts { get; set; } = true;
+    public int DeckMaxLines { get; set; } = 3;
 
     // Cuándo avisar
     public bool OnlyInDuty { get; set; } = true;

@@ -56,6 +56,7 @@ public sealed class Plugin : IDalamudPlugin
         Database.Load();
         Extras.Load();
         Overrides = new Overrides(PluginInterface.ConfigDirectory.FullName);
+        Deaths.Init(PluginInterface.ConfigDirectory.FullName);
         Watcher = new CastWatcher(this);
 
         MainWindow = new MainWindow(this);
@@ -246,6 +247,7 @@ public sealed class Plugin : IDalamudPlugin
                 var total = 0;
                 foreach (var st in s.Stats) { inside += st.Inside; total += st.Inside + st.Dodged; }
                 ChatGui.Print($"[Avisos] Resumen: estabas dentro de {inside} de {total} AoE.");
+                if (s.Deaths.Count > 0) ChatGui.Print($"   Has muerto {s.Deaths.Count} {(s.Deaths.Count == 1 ? "vez" : "veces")}: {string.Join(", ", s.Deaths)}");
                 var n = 0;
                 foreach (var st in s.Stats)
                 {

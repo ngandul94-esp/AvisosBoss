@@ -184,6 +184,14 @@ public sealed class MainWindow : Window
 
         Header("Para aprender los combates");
         changed |= Check("Abrir la chuleta del combate al empezar uno conocido", cfg.CheatSheetAuto, v => cfg.CheatSheetAuto = v);
+        changed |= Check("Apuntar con qué muero (sale en el resumen y en la chuleta: «Donde más mueres»)", cfg.TrackDeaths, v => cfg.TrackDeaths = v);
+        var deathsHere = Deaths.Total(plugin.Watcher.FightKey);
+        if (deathsHere > 0)
+        {
+            ImGui.TextDisabled($"Muertes apuntadas en este combate: {deathsHere}.");
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Borrarlas")) Deaths.Forget(plugin.Watcher.FightKey);
+        }
         ImGui.SameLine();
         if (ImGui.SmallButton("Abrir chuleta")) { plugin.CheatSheet.Encounter = null; plugin.CheatSheet.IsOpen = true; }
         ImGui.TextUnformatted("Al acabar un combate o un wipe, resumen de los AoE que te pillaron:");
@@ -252,12 +260,34 @@ public sealed class MainWindow : Window
         var scale = cfg.OverlayScale;
         ImGui.SetNextItemWidth(220);
         if (ImGui.SliderFloat("Tamaño del texto", ref scale, 1f, 5f, "%.1fx")) { cfg.OverlayScale = scale; changed = true; }
+        changed |= Check("Textos cortos: solo la palabra clave («CONO», «JUNTA», «REPARTE»...)", cfg.ShortTexts, v => cfg.ShortTexts = v);
         var linger = cfg.LingerSeconds;
         ImGui.SetNextItemWidth(220);
         if (ImGui.SliderFloat("Segundos visibles tras el casteo", ref linger, 0f, 5f, "%.1f s")) { cfg.LingerSeconds = linger; changed = true; }
         var nextScale = cfg.NextScale;
         ImGui.SetNextItemWidth(220);
         if (ImGui.SliderFloat("Tamaño de la línea «Siguiente»", ref nextScale, 0.3f, 1.5f, "%.1fx")) { cfg.NextScale = nextScale; changed = true; }
+
+        Header("Steam Deck");
+        ImGui.TextWrapped(Deck.Detected
+            ? "Estás en la Steam Deck: se usan estos ajustes en lugar de los de arriba."
+            : "No estás en la Steam Deck. Estos ajustes se aplican solos cuando el plugin se abre en la Deck (y se copian al exportar).");
+        changed |= Check("Usar ajustes propios en la Steam Deck", cfg.DeckAdjust, v => cfg.DeckAdjust = v);
+        using (ImRaii.Disabled(!cfg.DeckAdjust))
+        {
+            using var indent = ImRaii.PushIndent(20f, true);
+            var mode = (int)cfg.DeckMode;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.Combo("Cuándo", ref mode, "Solo en la Steam Deck (automático)\0Siempre (para probarlo en el PC)\0Nunca\0")) { cfg.DeckMode = (DeckMode)mode; changed = true; }
+            var ds = cfg.DeckScale;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Tamaño del texto en la Deck", ref ds, 1f, 5f, "%.1fx")) { cfg.DeckScale = ds; changed = true; }
+            changed |= Check("Textos cortos en la Deck", cfg.DeckShortTexts, v => cfg.DeckShortTexts = v);
+            var dm = cfg.DeckMaxLines;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderInt("Avisos a la vez como mucho", ref dm, 0, 8, dm == 0 ? "sin límite" : "%d")) { cfg.DeckMaxLines = dm; changed = true; }
+            ImGui.TextDisabled("Si hay más, se ven los que van a caer antes. Los perfiles no cambian estos ajustes.");
+        }
 
         Header("Debuffs de bosses sobre ti");
         if (ImGui.RadioButton("Como en el juego: icono con el tiempo dentro", cfg.DebuffStyle == DebuffStyle.Icons)) { cfg.DebuffStyle = DebuffStyle.Icons; changed = true; }

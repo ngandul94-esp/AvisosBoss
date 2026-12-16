@@ -27,6 +27,9 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 - **Icono de la habilidad** delante de cada aviso, el mismo que usa el juego (se puede quitar en *Aspecto*).
 - **Informar de un problema**: botón arriba en los ajustes o `/avisos informe`. Copia al portapapeles lo que ha pasado en los últimos 2 minutos (casteos, avisos, alarmas, marcadores, tu posición) para pegarlo y que se pueda corregir. No se envía nada a ningún sitio salvo que tú lo pegues.
 - **Exportar / importar** (pestaña del mismo nombre): lleva todas tus opciones a otro ordenador, por ejemplo del PC a la Steam Deck. Como archivo `.json` o como un código de texto para copiar y pegar. Incluye ajustes, colores, perfiles, combates desactivados, avisos personalizados y, si quieres, las líneas aprendidas.
+- **Steam Deck**: el plugin detecta la Deck y allí usa sus propios ajustes, encima de los normales y de los perfiles: tamaño del texto, textos cortos y un máximo de avisos a la vez (por defecto 3, los que van a caer antes). Se configura en *Aspecto → Steam Deck*; también se puede forzar en el PC para probarlo.
+- **Textos cortos**: opción para ver solo la palabra clave del aviso («CONO», «JUNTA», «REPARTE», «MEDIA SALA»...). Viene activada en la Deck.
+- **Donde más mueres**: cuando caes, apunta la habilidad del boss que acababa de caer (la última en la que estabas dentro). Sale en el resumen del combate y en la chuleta. Es una estimación: el juego no dice al plugin qué te mató.
 - Los nombres de las mecánicas con elección salen como en el juego.
 - Opcional: mensaje del juego en el centro, chat o voz.
 

@@ -29,6 +29,7 @@ public static class Backup
         public Dictionary<string, string> ProfileRules { get; set; } = new();
         public string ActiveProfile { get; set; } = "";
         public string? CustomCallouts { get; set; }   // contenido de mis_avisos.json
+        public string? DeathsLog { get; set; }        // contenido de muertes.json
         public string? Learned { get; set; }          // contenido de lineas_aprendidas_v2.json
     }
 
@@ -52,6 +53,7 @@ public static class Backup
             ProfileRules = new Dictionary<string, string>(cfg.ProfileRules),
             ActiveProfile = cfg.ActiveProfile,
             CustomCallouts = Read("mis_avisos.json"),
+            DeathsLog = Read(Deaths.FileName),
             Learned = includeLearned ? Read(LearnedTimelines.FileName) : null,
         };
     }
@@ -129,6 +131,11 @@ public static class Backup
             {
                 File.WriteAllText(Path.Combine(dir, "mis_avisos.json"), d.CustomCallouts, Encoding.UTF8);
                 plugin.Overrides.Load();
+            }
+            if (d.DeathsLog != null)
+            {
+                File.WriteAllText(Path.Combine(dir, Deaths.FileName), d.DeathsLog, Encoding.UTF8);
+                Deaths.Reload();
             }
             if (d.Learned != null)
             {
