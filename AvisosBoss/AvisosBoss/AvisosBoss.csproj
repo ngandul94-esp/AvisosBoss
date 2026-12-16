@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>1.0.0.0</Version>
+    <Author>ngand</Author>
+    <Name>Avisos de Boss</Name>
+    <InternalName>AvisosBoss</InternalName>
+    <Punchline>Avisos en español de lo que hace y lo que elige cada boss.</Punchline>
+    <Description>Cuando un boss empieza a lanzar una habilidad, muestra en grande qué es (frontal, donut, raidwide, tankbuster...) y, si tiene varias versiones, cuál ha elegido: izquierda/derecha, dentro/fuera, elementos, colores... Puedes cambiar el texto, el color y el tamaño de cada aviso. Datos de habilidades obtenidos de BossMod Reborn (licencia BSD-3).</Description>
+    <Tags>avisos;callouts;boss;español;spanish</Tags>
+    <RepoUrl>https://github.com/</RepoUrl>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Data\boss_db.json" LogicalName="AvisosBoss.boss_db.json" />
+    <EmbeddedResource Include="Data\variants.json" LogicalName="AvisosBoss.variants.json" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Voz de Windows (opcional). Si no está disponible, el plugin funciona sin voz. -->
+    <PackageReference Include="System.Speech" Version="9.0.0" />
+  </ItemGroup>
+</Project>

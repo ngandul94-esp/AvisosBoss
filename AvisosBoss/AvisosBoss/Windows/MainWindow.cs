@@ -1,0 +1,348 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility.Raii;
+using Dalamud.Interface.Windowing;
+
+namespace AvisosBoss.Windows;
+
+public sealed class MainWindow : Window
+{
+    private const int MaxRows = 250;
+    private static readonly Vector4 ErrorColor = new(1f, 0.4f, 0.4f, 1f);
+
+    private readonly Plugin plugin;
+    private string search = "";
+    private bool onlyChanged;
+    private string catFilter = "";
+    private readonly List<BrowseRow> results = new();
+    private string lastSearch = "\0";
+    private bool lastOnlyChanged;
+    private string lastCat = "\0";
+    private int totalMatches;
+    private int lastOverrideCount = -1;
+
+    public MainWindow(Plugin plugin) : base("Avisos de Boss##main")
+    {
+        this.plugin = plugin;
+        SizeConstraints = new WindowSizeConstraints
+        {
+            MinimumSize = new Vector2(760, 420),
+            MaximumSize = new Vector2(float.MaxValue, float.MaxValue),
+        };
+    }
+
+    public override void Draw()
+    {
+        if (Database.LoadError != null) ImGui.TextColored(ErrorColor, $"Error en la base de datos: {Database.LoadError}");
+        if (plugin.Overrides.LastError != null) ImGui.TextColored(ErrorColor, plugin.Overrides.LastError);
+
+        using var tabs = ImRaii.TabBar("tabs");
+        if (!tabs) return;
+        using (var tab = ImRaii.TabItem("Ajustes")) if (tab) DrawSettings();
+        using (var tab = ImRaii.TabItem("Avisos")) if (tab) DrawBrowser();
+        using (var tab = ImRaii.TabItem("Registro")) if (tab) DrawLog();
+    }
+
+    // ================= Ajustes =================
+
+    private void DrawSettings()
+    {
+        var cfg = plugin.Configuration;
+        var changed = false;
+
+        ImGui.TextDisabled($"Base de datos: {Database.Shapes.Count} habilidades descritas y {Database.Variants.Count} con elección. Tus cambios: {plugin.Overrides.Count}.");
+        ImGui.Spacing();
+
+        Header("Cuándo avisar");
+        changed |= Check("Solo dentro de contenido (mazmorras, trials, raids...)", cfg.OnlyInDuty, v => cfg.OnlyInDuty = v);
+        var min = cfg.MinCastTime;
+        if (ImGui.SliderFloat("Casteo mínimo para avisar", ref min, 0f, 6f, "%.1f s")) { cfg.MinCastTime = min; changed = true; }
+        Tooltip("Los casteos más cortos suelen ser el golpe final de algo ya avisado. Tus avisos propios salen siempre.");
+        changed |= Check("Describir también las habilidades que no están en la base de datos (a partir de los datos del juego)", cfg.UseGameDataFallback, v => cfg.UseGameDataFallback = v);
+
+        Header("Qué avisar y en qué color");
+        foreach (var (id, label, _) in Configuration.CategoryDefaults)
+        {
+            var style = cfg.Category(id);
+            using var pid = ImRaii.PushId(id);
+            var on = style.Enabled;
+            if (ImGui.Checkbox("##on", ref on)) { style.Enabled = on; changed = true; }
+            ImGui.SameLine();
+            var col = style.Color;
+            if (ImGui.ColorEdit4(label, ref col, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar)) { style.Color = col; changed = true; }
+        }
+
+        Header("Texto en pantalla");
+        changed |= Check("Mostrar avisos en pantalla", cfg.ShowOverlay, v => cfg.ShowOverlay = v);
+        var scale = cfg.OverlayScale;
+        if (ImGui.SliderFloat("Tamaño del texto", ref scale, 1f, 5f, "%.1fx")) { cfg.OverlayScale = scale; changed = true; }
+        var linger = cfg.LingerSeconds;
+        if (ImGui.SliderFloat("Segundos visibles tras el casteo", ref linger, 0f, 5f, "%.1f s")) { cfg.LingerSeconds = linger; changed = true; }
+        changed |= Check("Barra con el tiempo de casteo", cfg.ShowCastBar, v => cfg.ShowCastBar = v);
+        changed |= Check("Fijar (sin fondo, no se mueve ni recibe clics)", cfg.OverlayLocked, v => cfg.OverlayLocked = v);
+
+        Header("Otros avisos");
+        changed |= Check("Mensaje del juego en el centro de la pantalla", cfg.ShowToast, v => cfg.ShowToast = v);
+        changed |= Check("Escribirlo en el chat (solo lo ves tú)", cfg.EchoToChat, v => cfg.EchoToChat = v);
+        changed |= Check("Leerlo en voz alta (voz de Windows)", cfg.UseTts, v => cfg.UseTts = v);
+        if (cfg.UseTts)
+        {
+            using var indent = ImRaii.PushIndent(20f, true);
+            var rate = cfg.TtsRate;
+            if (ImGui.SliderInt("Velocidad de la voz", ref rate, -5, 10)) { cfg.TtsRate = rate; changed = true; }
+            var vol = cfg.TtsVolume;
+            if (ImGui.SliderInt("Volumen", ref vol, 0, 100)) { cfg.TtsVolume = vol; changed = true; }
+            if (plugin.Speech.VoiceName != null) ImGui.TextDisabled($"Voz: {plugin.Speech.VoiceName}");
+            if (plugin.Speech.LastError != null) ImGui.TextColored(ErrorColor, $"La voz no funciona en este equipo: {plugin.Speech.LastError}");
+        }
+
+        ImGui.Spacing();
+        if (ImGui.Button("Probar aviso")) plugin.Watcher.Test(0);
+        ImGui.SameLine();
+        if (ImGui.Button("Abrir carpeta de mis avisos")) OpenFolder(Path.GetDirectoryName(plugin.Overrides.FilePath)!);
+        ImGui.SameLine();
+        if (ImGui.Button("Recargar mis avisos")) plugin.Overrides.Load();
+
+        if (changed) cfg.Save();
+    }
+
+    private static void Header(string text)
+    {
+        ImGui.Spacing();
+        ImGui.TextColored(new Vector4(1f, 0.8f, 0.4f, 1f), text);
+        ImGui.Separator();
+    }
+
+    private static bool Check(string label, bool value, Action<bool> set)
+    {
+        if (!ImGui.Checkbox(label, ref value)) return false;
+        set(value);
+        return true;
+    }
+
+    private static void Tooltip(string text)
+    {
+        if (ImGui.IsItemHovered()) ImGui.SetTooltip(text);
+    }
+
+    // ================= Avisos (buscador) =================
+
+    private void DrawBrowser()
+    {
+        ImGui.TextWrapped("Busca por combate, habilidad o texto (p. ej. \"Kamlanaut\", \"Ex2\", \"donut\"). Escribe tu texto para cambiar el aviso; déjalo vacío para usar el de serie.");
+
+        ImGui.SetNextItemWidth(300);
+        ImGui.InputTextWithHint("##buscar", "Buscar...", ref search, 100);
+        ImGui.SameLine();
+        ImGui.Checkbox("Solo los que he cambiado", ref onlyChanged);
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(200);
+        var catLabel = "Todas las categorías";
+        foreach (var (id, label, _) in Configuration.CategoryDefaults) if (id == catFilter) catLabel = label;
+        using (var combo = ImRaii.Combo("##cat", catLabel))
+        {
+            if (combo)
+            {
+                if (ImGui.Selectable("Todas las categorías", catFilter.Length == 0)) catFilter = "";
+                foreach (var (id, label, _) in Configuration.CategoryDefaults)
+                    if (ImGui.Selectable(label, id == catFilter)) catFilter = id;
+            }
+        }
+
+        RefreshResults();
+
+        if (search.Length < 2 && !onlyChanged && catFilter.Length == 0)
+        {
+            ImGui.TextDisabled($"Escribe al menos 2 letras para buscar entre las {Database.Rows.Count} habilidades.");
+            return;
+        }
+        ImGui.TextDisabled(totalMatches > results.Count ? $"{totalMatches} resultados (se muestran {results.Count}; afina la búsqueda)" : $"{totalMatches} resultados");
+
+        using var table = ImRaii.Table("browser", 8, ImGuiTableFlags.RowBg | ImGuiTableFlags.Borders | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable);
+        if (!table) return;
+        SetupOverrideColumns(new[] { ("Combate", 170f), ("Habilidad", 140f), ("Aviso de serie", 170f) });
+
+        for (var i = 0; i < results.Count; ++i)
+        {
+            var r = results[i];
+            using var id = ImRaii.PushId((int)r.Id);
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn(); ImGui.TextUnformatted(r.Encounter);
+            ImGui.TableNextColumn(); ImGui.TextUnformatted(r.Ability);
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"ID {r.Id} · en el juego: {CastWatcher.GetActionName(r.Id)}");
+            ImGui.TableNextColumn(); ImGui.TextColored(plugin.Configuration.Category(r.Cat).Color, r.DefaultText);
+            DrawOverrideCells(r.Id, r.Cat);
+        }
+    }
+
+    private void RefreshResults()
+    {
+        if (search == lastSearch && onlyChanged == lastOnlyChanged && catFilter == lastCat && (!onlyChanged || plugin.Overrides.Count == lastOverrideCount)) return;
+        lastOverrideCount = plugin.Overrides.Count;
+        lastSearch = search;
+        lastOnlyChanged = onlyChanged;
+        lastCat = catFilter;
+        results.Clear();
+        totalMatches = 0;
+
+        var needle = search.Trim().ToLowerInvariant();
+        if (needle.Length < 2 && !onlyChanged && catFilter.Length == 0) return;
+
+        foreach (var r in Database.Rows)
+        {
+            if (needle.Length > 0 && !r.Search.Contains(needle, StringComparison.Ordinal)) continue;
+            if (onlyChanged && plugin.Overrides.Get(r.Id) == null) continue;
+            if (catFilter.Length > 0 && r.Cat != catFilter) continue;
+            ++totalMatches;
+            if (results.Count < MaxRows) results.Add(r);
+        }
+
+        // Tus avisos de habilidades que no están en la base de datos
+        if (onlyChanged || catFilter == "custom")
+        {
+            foreach (var o in plugin.Overrides.All)
+            {
+                if (Database.Shapes.ContainsKey(o.ActionId) || Database.Variants.ContainsKey(o.ActionId)) continue;
+                var row = new BrowseRow { Id = o.ActionId, Encounter = o.Note ?? "", Ability = CastWatcher.GetActionName(o.ActionId), DefaultText = "—", Cat = "custom" };
+                if (needle.Length > 0 && !$"{row.Encounter} {row.Ability} {o.Text} {o.ActionId}".ToLowerInvariant().Contains(needle, StringComparison.Ordinal)) continue;
+                ++totalMatches;
+                if (results.Count < MaxRows) results.Add(row);
+            }
+        }
+    }
+
+    // ================= Registro =================
+
+    private void DrawLog()
+    {
+        ImGui.TextWrapped("Habilidades que han lanzado los enemigos (lo más reciente arriba). Desde aquí puedes cambiar o añadir el aviso de cualquiera.");
+        if (ImGui.Button("Vaciar registro")) plugin.Watcher.Recent.Clear();
+
+        var recent = plugin.Watcher.Recent.ToArray();
+        if (recent.Length == 0)
+        {
+            ImGui.TextDisabled("Aún no se ha visto ningún casteo. Entra en un contenido y espera a que el boss lance algo.");
+            return;
+        }
+
+        using var table = ImRaii.Table("log", 9, ImGuiTableFlags.RowBg | ImGuiTableFlags.Borders | ImGuiTableFlags.ScrollY | ImGuiTableFlags.Resizable);
+        if (!table) return;
+        SetupOverrideColumns(new[] { ("Hora", 60f), ("Lanzador / habilidad", 200f), ("Cast", 40f), ("Aviso actual", 170f) });
+
+        for (var i = 0; i < recent.Length; ++i)
+        {
+            var c = recent[i];
+            using var id = ImRaii.PushId(i);
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn(); ImGui.TextUnformatted(c.Time.ToString("HH:mm:ss"));
+            ImGui.TableNextColumn(); ImGui.TextUnformatted($"{c.Caster}: {c.ActionName}");
+            if (ImGui.IsItemHovered()) ImGui.SetTooltip($"ID {c.ActionId}");
+            ImGui.TableNextColumn(); ImGui.TextUnformatted($"{c.CastTime:0.0}");
+            ImGui.TableNextColumn();
+            var info = plugin.Watcher.Resolve(c.ActionId, ignoreFilters: true);
+            if (info == null)
+            {
+                ImGui.TextDisabled("—");
+            }
+            else
+            {
+                var hidden = plugin.Overrides.Get(c.ActionId)?.Hide == true;
+                var text = info.Label != null ? $"► {info.Label}: {info.Text}" : info.Text;
+                if (hidden) ImGui.TextDisabled($"(oculto) {text}");
+                else ImGui.TextColored(info.Color, text);
+            }
+            DrawOverrideCells(c.ActionId, info?.Cat ?? "custom");
+        }
+    }
+
+    // ================= Celdas de edición (compartidas) =================
+
+    private static void SetupOverrideColumns((string, float)[] leading)
+    {
+        ImGui.TableSetupScrollFreeze(0, 1);
+        foreach (var (name, width) in leading) ImGui.TableSetupColumn(name, ImGuiTableColumnFlags.WidthFixed, width);
+        ImGui.TableSetupColumn("Mi texto", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("Color", ImGuiTableColumnFlags.WidthFixed, 50);
+        ImGui.TableSetupColumn("Tamaño", ImGuiTableColumnFlags.WidthFixed, 80);
+        ImGui.TableSetupColumn("Ocultar", ImGuiTableColumnFlags.WidthFixed, 50);
+        ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, 50);
+        ImGui.TableHeadersRow();
+    }
+
+    private void DrawOverrideCells(uint actionId, string cat)
+    {
+        var ov = plugin.Overrides.Get(actionId);
+
+        // Mi texto
+        ImGui.TableNextColumn();
+        var text = ov?.Text ?? "";
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.InputTextWithHint("##text", "(de serie)", ref text, 200))
+        {
+            var o = plugin.Overrides.GetOrCreate(actionId);
+            o.Text = string.IsNullOrWhiteSpace(text) ? null : text;
+            plugin.Overrides.Changed(actionId);
+        }
+
+        // Color
+        ImGui.TableNextColumn();
+        var hasColor = ov?.Color != null;
+        if (ImGui.Checkbox("##hascolor", ref hasColor))
+        {
+            var o = plugin.Overrides.GetOrCreate(actionId);
+            o.Color = hasColor ? plugin.Configuration.Category(cat).Color : null;
+            plugin.Overrides.Changed(actionId);
+        }
+        if (ov?.Color is Vector4 c)
+        {
+            ImGui.SameLine();
+            if (ImGui.ColorEdit4("##color", ref c, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.NoLabel | ImGuiColorEditFlags.AlphaBar))
+            {
+                ov.Color = c;
+                plugin.Overrides.Changed(actionId);
+            }
+        }
+
+        // Tamaño (1 = el general)
+        ImGui.TableNextColumn();
+        var scale = ov?.Scale ?? 1f;
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.SliderFloat("##scale", ref scale, 0.5f, 3f, Math.Abs(scale - 1f) < 0.01f ? "normal" : "%.1fx"))
+        {
+            var o = plugin.Overrides.GetOrCreate(actionId);
+            o.Scale = Math.Abs(scale - 1f) < 0.05f ? null : scale;
+            plugin.Overrides.Changed(actionId);
+        }
+
+        // Ocultar
+        ImGui.TableNextColumn();
+        var hide = ov?.Hide ?? false;
+        if (ImGui.Checkbox("##hide", ref hide))
+        {
+            var o = plugin.Overrides.GetOrCreate(actionId);
+            o.Hide = hide;
+            plugin.Overrides.Changed(actionId);
+        }
+
+        // Probar
+        ImGui.TableNextColumn();
+        if (ImGui.SmallButton("Probar")) plugin.Watcher.Test(actionId);
+    }
+
+    private static void OpenFolder(string path)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+        }
+        catch (Exception e)
+        {
+            Plugin.Log.Warning(e, "No se pudo abrir la carpeta");
+            Plugin.ChatGui.Print($"[Avisos] Carpeta: {path}");
+        }
+    }
+}

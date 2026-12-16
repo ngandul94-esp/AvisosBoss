@@ -1,0 +1,90 @@
+using Dalamud.Game.Command;
+using Dalamud.Interface.Windowing;
+using Dalamud.IoC;
+using Dalamud.Plugin;
+using Dalamud.Plugin.Services;
+using AvisosBoss.Windows;
+
+namespace AvisosBoss;
+
+public sealed class Plugin : IDalamudPlugin
+{
+    [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
+    [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
+    [PluginService] internal static IClientState ClientState { get; private set; } = null!;
+    [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
+    [PluginService] internal static IFramework Framework { get; private set; } = null!;
+    [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
+    [PluginService] internal static ICondition Condition { get; private set; } = null!;
+    [PluginService] internal static IToastGui ToastGui { get; private set; } = null!;
+    [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
+    [PluginService] internal static IPluginLog Log { get; private set; } = null!;
+
+    private const string CommandName = "/avisos";
+
+    public Configuration Configuration { get; }
+    public Overrides Overrides { get; }
+    public Speech Speech { get; } = new();
+    public CastWatcher Watcher { get; }
+
+    public readonly WindowSystem WindowSystem = new("AvisosBoss");
+    private MainWindow MainWindow { get; }
+    private OverlayWindow OverlayWindow { get; }
+
+    public Plugin()
+    {
+        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
+        foreach (var (id, _, _) in Configuration.CategoryDefaults) Configuration.Category(id);
+
+        Database.Load();
+        Overrides = new Overrides(PluginInterface.ConfigDirectory.FullName);
+        Watcher = new CastWatcher(this);
+
+        MainWindow = new MainWindow(this);
+        OverlayWindow = new OverlayWindow(this);
+        WindowSystem.AddWindow(MainWindow);
+        WindowSystem.AddWindow(OverlayWindow);
+
+        CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
+        {
+            HelpMessage = "Abre los ajustes. '/avisos prueba': aviso de prueba. '/avisos fijar': fija o desbloquea el texto en pantalla.",
+        });
+
+        PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
+        PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
+        PluginInterface.UiBuilder.OpenConfigUi += ToggleMainUi;
+    }
+
+    public void Dispose()
+    {
+        PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
+        PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
+        PluginInterface.UiBuilder.OpenConfigUi -= ToggleMainUi;
+        WindowSystem.RemoveAllWindows();
+
+        CommandManager.RemoveHandler(CommandName);
+        Watcher.Dispose();
+        Overrides.Save();
+        Speech.Dispose();
+    }
+
+    private void OnCommand(string command, string args)
+    {
+        switch (args.Trim().ToLowerInvariant())
+        {
+            case "prueba":
+                Watcher.Test(0);
+                break;
+            case "fijar":
+                Configuration.OverlayLocked = !Configuration.OverlayLocked;
+                Configuration.Save();
+                ChatGui.Print(Configuration.OverlayLocked ? "[Avisos] Texto en pantalla fijado." : "[Avisos] Desbloqueado: arrástralo donde quieras.");
+                break;
+            default:
+                MainWindow.Toggle();
+                break;
+        }
+    }
+
+    public void ToggleMainUi() => MainWindow.Toggle();
+}

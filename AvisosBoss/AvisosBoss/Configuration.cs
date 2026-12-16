@@ -1,0 +1,68 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using Dalamud.Configuration;
+
+namespace AvisosBoss;
+
+[Serializable]
+public class CategoryStyle
+{
+    public bool Enabled { get; set; } = true;
+    public Vector4 Color { get; set; } = Vector4.One;
+}
+
+[Serializable]
+public class Configuration : IPluginConfiguration
+{
+    public int Version { get; set; } = 1;
+
+    // Cuándo avisar
+    public bool OnlyInDuty { get; set; } = true;
+    public float MinCastTime { get; set; } = 2.0f;      // no avisar de casteos más cortos (no da tiempo a reaccionar)
+    public bool UseGameDataFallback { get; set; } = false; // describir habilidades que no están en la base de datos
+
+    // Overlay
+    public bool ShowOverlay { get; set; } = true;
+    public float OverlayScale { get; set; } = 2.0f;
+    public bool OverlayLocked { get; set; } = false;
+    public float LingerSeconds { get; set; } = 1.0f;
+    public bool ShowCastBar { get; set; } = true;
+
+    // Otros canales
+    public bool ShowToast { get; set; } = false;
+    public bool EchoToChat { get; set; } = false;
+    public bool UseTts { get; set; } = false;
+    public int TtsRate { get; set; } = 1;
+    public int TtsVolume { get; set; } = 100;
+
+    public Dictionary<string, CategoryStyle> Categories { get; set; } = new();
+
+    public static readonly (string Id, string Label, Vector4 Color)[] CategoryDefaults =
+    [
+        ("variant", "Lo que elige el boss (izquierda/derecha, elementos...)", new(1f, 0.56f, 0.13f, 1f)),
+        ("raidwide", "Daño a toda la sala", new(1f, 0.82f, 0.25f, 1f)),
+        ("tank", "Tankbusters", new(1f, 0.45f, 0.3f, 1f)),
+        ("group", "Juntarse / separarse / torres", new(0.45f, 0.8f, 1f, 1f)),
+        ("enrage", "Enrage", new(1f, 0.25f, 0.25f, 1f)),
+        ("aoe", "Zonas de daño (conos, líneas, círculos, donuts...)", new(1f, 1f, 1f, 1f)),
+        ("auto", "Deducidos de los datos del juego", new(0.8f, 0.8f, 0.8f, 1f)),
+        ("custom", "Mis avisos (habilidades añadidas por mí)", new(0.6f, 1f, 0.6f, 1f)),
+    ];
+
+    public CategoryStyle Category(string id)
+    {
+        if (!Categories.TryGetValue(id, out var style))
+        {
+            style = new CategoryStyle();
+            foreach (var (cid, _, color) in CategoryDefaults)
+            {
+                if (cid == id) style.Color = color;
+            }
+            Categories[id] = style;
+        }
+        return style;
+    }
+
+    public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
+}
