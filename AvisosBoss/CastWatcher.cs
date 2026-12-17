@@ -106,6 +106,9 @@ public sealed class CastWatcher : IDisposable
 
     /// <summary>¿Estás ahora dentro de un AoE que se está casteando? Y cuánto le falta al más próximo.</summary>
     public bool DangerNow { get; private set; }
+
+    /// <summary>Estás dentro de un AoE que se está casteando (se calcula aunque la alarma esté apagada, para el punto de los pies).</summary>
+    public bool InsideAoE { get; private set; }
     public float DangerRemaining { get; private set; }
 
     /// <summary>Combate en el que estamos, deducido de lo que lanza el boss (o null si no se sabe).</summary>
@@ -158,6 +161,7 @@ public sealed class CastWatcher : IDisposable
                 Next = null;
                 CurrentEncounter = null;
                 DangerNow = false;
+                InsideAoE = false;
                 GazeNow = false;
                 Debuffs.Clear();
                 mitigationAnnounced.Clear();
@@ -169,6 +173,7 @@ public sealed class CastWatcher : IDisposable
             TrackFight();
             castingNow.Clear();
             DangerNow = false;
+            InsideAoE = false;
             GazeNow = false;
             DangerRemaining = float.MaxValue;
             var me = Plugin.ObjectTable.LocalPlayer;
@@ -181,7 +186,7 @@ public sealed class CastWatcher : IDisposable
                 castingNow.Add(key);
                 if (!castingInfo.ContainsKey(key)) castingInfo[key] = (npc.CastActionId, GetActionName(npc.CastActionId));
                 if (announced.Add(key)) OnCastStarted(npc);
-                if (cfg.DangerEnabled && me != null) CheckDanger(npc, key, me.Position);
+                if ((cfg.DangerEnabled || (cfg.HitboxDot && cfg.HitboxDangerColor)) && me != null) CheckDanger(npc, key, me.Position);
                 if (cfg.GazeEnabled && me != null) CheckGaze(npc, key, me);
             }
             // Casteos que acaban de terminar (todos): para saber con qué mueres
@@ -405,6 +410,8 @@ public sealed class CastWatcher : IDisposable
         insideBefore[key] = inside;
         if (!inside) return;
 
+        InsideAoE = true;
+        if (!cfg.DangerEnabled) return;
         DangerNow = true;
         DangerRemaining = Math.Min(DangerRemaining, remaining);
 

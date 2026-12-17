@@ -254,6 +254,37 @@ public sealed class MainWindow : Window
         }
         if (!cfg.OverlayLocked) ImGui.TextDisabled("Sin fijar, el marco se puede arrastrar cuando sale un aviso. Para colocarlo con calma, usa el modo prueba.");
 
+        Header("Punto en los pies");
+        ImGui.TextWrapped("Para saber si un AoE te da, el juego mira el centro de tu personaje (un punto), no todo el cuerpo. Este punto marca justo ese centro: si el punto está fuera del AoE, no te da.");
+        changed |= Check("Mostrar un punto en los pies de mi personaje", cfg.HitboxDot, v => cfg.HitboxDot = v);
+        using (ImRaii.Disabled(!cfg.HitboxDot))
+        {
+            using var indent = ImRaii.PushIndent(20f, true);
+            var hs = cfg.HitboxSize;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Tamaño del punto", ref hs, 1f, 15f, "%.0f px")) { cfg.HitboxSize = hs; changed = true; }
+            var hc = cfg.HitboxColor;
+            if (ImGui.ColorEdit4("Color del punto", ref hc, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar)) { cfg.HitboxColor = hc; changed = true; }
+            changed |= Check("Borde alrededor del punto", cfg.HitboxOutline, v => cfg.HitboxOutline = v);
+            if (cfg.HitboxOutline)
+            {
+                ImGui.SameLine();
+                var oc = cfg.HitboxOutlineColor;
+                if (ImGui.ColorEdit4("##hitboxborde", ref oc, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar)) { cfg.HitboxOutlineColor = oc; changed = true; }
+            }
+            changed |= Check("Cambiar de color si estoy dentro de un AoE", cfg.HitboxDangerColor, v => cfg.HitboxDangerColor = v);
+            if (cfg.HitboxDangerColor)
+            {
+                ImGui.SameLine();
+                var dc = cfg.HitboxDangerColorValue;
+                if (ImGui.ColorEdit4("##hitboxpeligro", ref dc, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar)) { cfg.HitboxDangerColorValue = dc; changed = true; }
+                ImGui.TextDisabled("Usa el mismo cálculo que la alarma de AoE (funciona aunque la alarma esté apagada).");
+            }
+            changed |= Check("Anillo del tamaño de mi personaje (orientativo: lo que cuenta es el punto)", cfg.HitboxRing, v => cfg.HitboxRing = v);
+            changed |= Check("Solo en combate", cfg.HitboxOnlyInCombat, v => cfg.HitboxOnlyInCombat = v);
+            changed |= Check("Solo dentro de contenido (mazmorras, pruebas, raids...)", cfg.HitboxOnlyInDuty, v => cfg.HitboxOnlyInDuty = v);
+        }
+
         Header("Barras de próximas habilidades");
         ImGui.TextWrapped("Como las de cactbot: un panel aparte con lo que va a hacer el boss en los próximos segundos; cada barra se llena hasta que la habilidad cae. Sale en los combates con línea de tiempo (BossMod o cactbot); con las aprendidas, solo la siguiente.");
         changed |= Check("Mostrar el panel de barras", cfg.BarsEnabled, v => cfg.BarsEnabled = v);

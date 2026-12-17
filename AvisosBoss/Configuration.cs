@@ -78,7 +78,19 @@ public class Configuration : IPluginConfiguration
     public bool ShowInServerBar { get; set; } = true;
     public bool ShowActionIcons { get; set; } = true;      // icono de la habilidad delante del aviso
     public bool ShortTexts { get; set; } = false;
-    public bool UseCactbotTimelines { get; set; } = true;  // líneas de tiempo de cactbot donde BossMod no tiene
+    public bool UseCactbotTimelines { get; set; } = true;
+
+    // Punto en los pies: el centro del personaje, que es lo que el juego mira para saber si un AoE te da
+    public bool HitboxDot { get; set; } = false;
+    public bool HitboxOnlyInCombat { get; set; } = false;
+    public bool HitboxOnlyInDuty { get; set; } = false;
+    public float HitboxSize { get; set; } = 4f;                 // radio en píxeles
+    public System.Numerics.Vector4 HitboxColor { get; set; } = new(1f, 1f, 1f, 1f);
+    public bool HitboxOutline { get; set; } = true;
+    public System.Numerics.Vector4 HitboxOutlineColor { get; set; } = new(0f, 0f, 0f, 1f);
+    public bool HitboxDangerColor { get; set; } = true;          // cambiar de color si estás dentro de un AoE
+    public System.Numerics.Vector4 HitboxDangerColorValue { get; set; } = new(1f, 0.2f, 0.2f, 1f);
+    public bool HitboxRing { get; set; } = false;                // anillo del tamaño de tu modelo (orientativo)  // líneas de tiempo de cactbot donde BossMod no tiene
 
     // Barras de próximas habilidades (como las de cactbot)
     public bool BarsEnabled { get; set; } = true;

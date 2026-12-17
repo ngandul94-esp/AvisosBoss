@@ -15,6 +15,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
+    [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
     [PluginService] internal static ICondition Condition { get; private set; } = null!;
@@ -80,6 +81,7 @@ public sealed class Plugin : IDalamudPlugin
             HelpMessage = "Abre los ajustes. '/avisos on' y '/avisos off': encender o apagar el plugin. '/avisos informe': copiar un informe de problema. '/avisos prueba': modo prueba. '/avisos fijar': fija o desbloquea el marco. '/avisos combate': activa o desactiva el combate actual. '/avisos chuleta': chuleta del combate. '/avisos resumen': resumen del último combate.",
         });
 
+        PluginInterface.UiBuilder.Draw += DrawHitbox;
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi += ToggleMainUi;
@@ -88,6 +90,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
+        PluginInterface.UiBuilder.Draw -= DrawHitbox;
         PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
         PluginInterface.UiBuilder.OpenConfigUi -= ToggleMainUi;
         WindowSystem.RemoveAllWindows();
@@ -149,6 +152,18 @@ public sealed class Plugin : IDalamudPlugin
     }
 
     public void ToggleMainUi() => MainWindow.Toggle();
+
+    private void DrawHitbox()
+    {
+        try
+        {
+            HitboxDot.Draw(this);
+        }
+        catch (Exception e)
+        {
+            Log.Debug(e, "[Avisos] Error dibujando el punto de los pies");
+        }
+    }
 
     /// <summary>Enciende o apaga todos los avisos (sin tocar el resto de ajustes).</summary>
     public void SetEnabled(bool on)
