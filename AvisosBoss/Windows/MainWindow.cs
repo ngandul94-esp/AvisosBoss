@@ -317,8 +317,8 @@ public sealed class MainWindow : Window
                 var c = cfg.BarsColor;
                 if (ImGui.ColorEdit4("Color de las barras", ref c, ImGuiColorEditFlags.NoInputs)) { cfg.BarsColor = c; changed = true; }
             }
-            var bg = cfg.BarsBackground;
-            if (ImGui.ColorEdit4("Fondo de las barras", ref bg, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar)) { cfg.BarsBackground = bg; changed = true; }
+            var barsBg = cfg.BarsBackground;
+            if (ImGui.ColorEdit4("Fondo de las barras", ref barsBg, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar)) { cfg.BarsBackground = barsBg; changed = true; }
             ImGui.TextDisabled("Con el modo prueba activado se ven barras de ejemplo para colocarlo.");
         }
 
