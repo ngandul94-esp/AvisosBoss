@@ -78,6 +78,21 @@ public class Configuration : IPluginConfiguration
     public bool ShowInServerBar { get; set; } = true;
     public bool ShowActionIcons { get; set; } = true;      // icono de la habilidad delante del aviso
     public bool ShortTexts { get; set; } = false;
+    public bool UseCactbotTimelines { get; set; } = true;  // líneas de tiempo de cactbot donde BossMod no tiene
+
+    // Barras de próximas habilidades (como las de cactbot)
+    public bool BarsEnabled { get; set; } = true;
+    public bool BarsOnlyInCombat { get; set; } = true;
+    public float BarsSeconds { get; set; } = 30f;          // cuánto por adelantado
+    public int BarsMax { get; set; } = 5;                   // cuántas barras a la vez
+    public float BarsWidth { get; set; } = 320f;
+    public float BarsHeight { get; set; } = 22f;
+    public float BarsTextScale { get; set; } = 1.0f;
+    public bool BarsLocked { get; set; } = false;
+    public bool BarsUseCategoryColor { get; set; } = true;
+    public System.Numerics.Vector4 BarsColor { get; set; } = new(0.25f, 0.55f, 0.95f, 0.9f);
+    public System.Numerics.Vector4 BarsBackground { get; set; } = new(0f, 0f, 0f, 0.55f);
+    public float BarsSoonSeconds { get; set; } = 5f;        // por debajo de esto, la barra se resalta
     public bool GroupSimultaneous { get; set; } = true;   // avisos que caen a la vez, en una sola línea
     public float GroupSeconds { get; set; } = 1.0f;          // solo la palabra clave («CONO», «JUNTA»...)
     public bool TrackDeaths { get; set; } = true;

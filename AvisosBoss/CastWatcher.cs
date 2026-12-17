@@ -266,17 +266,19 @@ public sealed class CastWatcher : IDisposable
         var cfg = plugin.Configuration;
         if (!cfg.Category("next").Enabled) return;
 
-        var r = Timelines.OnCast(id);
+        var remaining = Math.Max(0f, npc.TotalCastTime - npc.CurrentCastTime);
+        var r = Timelines.OnCast(id, Plugin.ClientState.TerritoryType, cfg.UseCactbotTimelines, remaining);
         if (r != null)
         {
             var (ev, seconds, encounter) = r.Value;
-            CurrentEncounter ??= Database.EncounterFromNamespace(encounter);
+            var fromCactbot = encounter.StartsWith("cactbot:", StringComparison.Ordinal);
+            if (!fromCactbot) CurrentEncounter ??= Database.EncounterFromNamespace(encounter);
             if (seconds > cfg.NextMaxSeconds) { Next = null; return; }
             var text = DescribeEvent(ev);
             if (!string.IsNullOrWhiteSpace(text))
             {
                 Next = new NextInfo(text, DateTime.Now.AddSeconds(seconds), encounter);
-                Diagnostics.Add($"SIGUIENTE (BossMod): {text} en {seconds:0.0} s");
+                Diagnostics.Add($"SIGUIENTE ({(fromCactbot ? "cactbot" : "BossMod")}): {text} en {seconds:0.0} s");
             }
             Learned.OnCast(ZoneKey, npc, id, InCombat); // seguimos grabando, por si acaso
             return;

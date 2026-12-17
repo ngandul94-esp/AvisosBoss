@@ -41,6 +41,7 @@ public sealed class Plugin : IDalamudPlugin
     public readonly WindowSystem WindowSystem = new("AvisosBoss");
     private MainWindow MainWindow { get; }
     private OverlayWindow OverlayWindow { get; }
+    private BarsWindow Bars { get; }
     public CheatSheetWindow CheatSheet { get; }
     public SummaryWindow Summary { get; }
 
@@ -68,6 +69,8 @@ public sealed class Plugin : IDalamudPlugin
         WindowSystem.AddWindow(OverlayWindow);
         WindowSystem.AddWindow(CheatSheet);
         WindowSystem.AddWindow(Summary);
+        Bars = new BarsWindow(this);
+        WindowSystem.AddWindow(Bars);
         Watcher.FightEnded += OnFightEnded;
         Framework.Update += OnFrameworkUpdate;
         UpdateServerBar();

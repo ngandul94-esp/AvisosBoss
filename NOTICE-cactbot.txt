@@ -1,0 +1,11 @@
+Este plugin incluye datos convertidos de cactbot (https://github.com/OverlayPlugin/cactbot):
+las líneas de tiempo de los combates (ui/raidboss/data/**/*.txt), transformadas con tools/build_cactbot.py
+al archivo AvisosBoss/Data/cactbot.json.
+
+cactbot se distribuye con la licencia Apache 2.0:
+https://www.apache.org/licenses/LICENSE-2.0
+
+Copyright (c) los autores de cactbot.
+
+Cambios respecto al original: solo se conservan los pasos con identificador de habilidad, se parte cada zona en
+tramos por boss y se guarda en otro formato. No se incluyen los avisos (triggers) de cactbot.

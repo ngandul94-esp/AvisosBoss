@@ -11,6 +11,8 @@ No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no 
 - Puedes cambiar el **texto, el color y el tamaño** de cualquier aviso, ocultarlo o añadir los tuyos, todo desde el juego.
 - **Secuencias**: si una habilidad encadena golpes, el aviso lo dice (`► Leaping One Two Paw: DERECHA → IZQUIERDA → DERECHA`, `Daño a toda la sala ×7`, `Línea → luego empuje`).
 - **Siguiente mecánica**: en unos 156 combates con línea de tiempo (extremes, savages, ultimates, alliance raids, criterion…) avisa de lo que hará el boss después: `Siguiente: Cruz · en 8 s`. Si el boss va a elegir entre varias opciones, las muestra: `Siguiente: ► Half Full: ¿DERECHA o IZQUIERDA?`.
+- **Líneas de tiempo de cactbot**: en unas 300 zonas (mazmorras, pruebas y raids normales, savages antiguos...) donde BossMod no tiene línea de tiempo, se usan las de [cactbot](https://github.com/OverlayPlugin/cactbot). No hace falta tener cactbot instalado. Se puede desactivar en *Comportamiento → Siguiente mecánica*.
+- **Barras de próximas habilidades**, como las de cactbot: un panel aparte con lo que hará el boss en los próximos segundos (por defecto 30 s, hasta 5 barras), cada una con su color, el texto en español y los segundos que faltan; la barra se llena hasta que la habilidad cae y se resalta en los últimos segundos. Se configura en *Aspecto → Barras de próximas habilidades*.
 - **A quién apunta**: si el ataque va contra un jugador, el aviso lo dice: `Tankbuster · ¡SOBRE TI!` o `Juntarse · sobre Fulano`.
 - **Marcadores sobre la cabeza y tethers** con nombre (`Juntarse`, `Separarse`, `Tankbuster`, `Orden 2`, `Tether: estíralo`…), sacados de BossMod: unos 2.100 marcadores y 900 tethers de cientos de combates.
 - **Según tu rol**: los tankbusters pueden salir grandes si eres tanque y pequeños si no, o solo si eres tanque.
@@ -106,6 +108,6 @@ Limitación: las elecciones que no se ven en la habilidad que se castea (marcado
 
 ## Licencia
 
-BSD-3. Los datos de habilidades derivan de [BossMod](https://github.com/awgil/ffxiv_bossmod) y [BossMod Reborn](https://github.com/FFXIV-CombatReborn/BossmodReborn) (BSD-3, © Andrew Gilewsky), ver `NOTICE-BossModReborn.txt`.
+BSD-3. Los datos de habilidades derivan de [BossMod](https://github.com/awgil/ffxiv_bossmod) y [BossMod Reborn](https://github.com/FFXIV-CombatReborn/BossmodReborn) (BSD-3, © Andrew Gilewsky), ver `NOTICE-BossModReborn.txt`. Las líneas de tiempo adicionales derivan de [cactbot](https://github.com/OverlayPlugin/cactbot) (Apache 2.0), ver `NOTICE-cactbot.txt`.
 
 Square Enix no permite herramientas de terceros: úsalo bajo tu responsabilidad y no lo menciones en el juego.

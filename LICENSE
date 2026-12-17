@@ -3,6 +3,8 @@ BSD 3-Clause License
 Copyright (c) 2026, ngand
 Parts of the ability data are derived from BossMod / BossMod Reborn,
 Copyright (c) 2022-2024, Andrew Gilewsky (see NOTICE-BossModReborn.txt).
+The additional fight timelines are derived from cactbot, licensed under
+the Apache License 2.0 (see NOTICE-cactbot.txt).
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions are met:

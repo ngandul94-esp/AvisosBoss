@@ -159,7 +159,13 @@ public sealed class MainWindow : Window
         if (ImGui.SliderFloat("Segundos que se ve un aviso de marcador", ref ms, 2f, 15f, "%.0f s")) { cfg.MarkerSeconds = ms; changed = true; }
 
         Header("Siguiente mecánica");
-        ImGui.TextWrapped($"En los {plugin.Watcher.Timelines.Count} combates con línea de tiempo (extremes, savages, ultimates, alliance raids...) avisa de lo que hará el boss después. Se activa o se le cambia el color en «Tipos y colores».");
+        var tls = plugin.Watcher.Timelines;
+        ImGui.TextWrapped($"En los {tls.Count - tls.CactbotBosses} combates con línea de tiempo de BossMod (extremes, savages, ultimates, alliance raids...) avisa de lo que hará el boss después. Se activa o se le cambia el color en «Tipos y colores».");
+        changed |= Check($"Usar también las líneas de tiempo de cactbot ({UsableCactbot(tls)} zonas más: mazmorras, pruebas y raids normales...)", cfg.UseCactbotTimelines, v => cfg.UseCactbotTimelines = v);
+        ImGui.TextDisabled("Solo en las zonas en las que BossMod no tiene línea de tiempo. No hace falta tener cactbot instalado.");
+        var zoneNow = Plugin.ClientState.TerritoryType;
+        if (tls.ZoneHasBossMod(zoneNow)) ImGui.TextDisabled("Aquí: línea de tiempo de BossMod.");
+        else if (tls.ZoneHasCactbot(zoneNow)) ImGui.TextDisabled("Aquí: línea de tiempo de cactbot.");
         var nextMax = cfg.NextMaxSeconds;
         ImGui.SetNextItemWidth(220);
         if (ImGui.SliderFloat("Avisar si falta como mucho", ref nextMax, 5f, 90f, "%.0f s")) { cfg.NextMaxSeconds = nextMax; changed = true; }
@@ -247,6 +253,43 @@ public sealed class MainWindow : Window
             changed |= Check("Mostrarlo igualmente si sale un aviso fuera de esos momentos", cfg.ShowWhenCalloutsOutside, v => cfg.ShowWhenCalloutsOutside = v);
         }
         if (!cfg.OverlayLocked) ImGui.TextDisabled("Sin fijar, el marco se puede arrastrar cuando sale un aviso. Para colocarlo con calma, usa el modo prueba.");
+
+        Header("Barras de próximas habilidades");
+        ImGui.TextWrapped("Como las de cactbot: un panel aparte con lo que va a hacer el boss en los próximos segundos; cada barra se llena hasta que la habilidad cae. Sale en los combates con línea de tiempo (BossMod o cactbot); con las aprendidas, solo la siguiente.");
+        changed |= Check("Mostrar el panel de barras", cfg.BarsEnabled, v => cfg.BarsEnabled = v);
+        using (ImRaii.Disabled(!cfg.BarsEnabled))
+        {
+            using var indent = ImRaii.PushIndent(20f, true);
+            changed |= Check("Solo en combate", cfg.BarsOnlyInCombat, v => cfg.BarsOnlyInCombat = v);
+            changed |= Check("Fijar el panel (no se puede mover ni pulsar; sin fondo)", cfg.BarsLocked, v => cfg.BarsLocked = v);
+            var bs = cfg.BarsSeconds;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Mostrar lo que viene en los próximos", ref bs, 10f, 60f, "%.0f s")) { cfg.BarsSeconds = bs; changed = true; }
+            var bm = cfg.BarsMax;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderInt("Barras como mucho", ref bm, 1, 10)) { cfg.BarsMax = bm; changed = true; }
+            var bw = cfg.BarsWidth;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Ancho de las barras", ref bw, 150f, 700f, "%.0f")) { cfg.BarsWidth = bw; changed = true; }
+            var bh = cfg.BarsHeight;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Alto de las barras", ref bh, 14f, 50f, "%.0f")) { cfg.BarsHeight = bh; changed = true; }
+            var bt = cfg.BarsTextScale;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Tamaño del texto de las barras", ref bt, 0.7f, 2.5f, "%.1fx")) { cfg.BarsTextScale = bt; changed = true; }
+            var soon = cfg.BarsSoonSeconds;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Resaltar cuando falten menos de", ref soon, 0f, 10f, "%.0f s")) { cfg.BarsSoonSeconds = soon; changed = true; }
+            changed |= Check("Color de cada barra según el tipo de aviso", cfg.BarsUseCategoryColor, v => cfg.BarsUseCategoryColor = v);
+            if (!cfg.BarsUseCategoryColor)
+            {
+                var c = cfg.BarsColor;
+                if (ImGui.ColorEdit4("Color de las barras", ref c, ImGuiColorEditFlags.NoInputs)) { cfg.BarsColor = c; changed = true; }
+            }
+            var bg = cfg.BarsBackground;
+            if (ImGui.ColorEdit4("Fondo de las barras", ref bg, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar)) { cfg.BarsBackground = bg; changed = true; }
+            ImGui.TextDisabled("Con el modo prueba activado se ven barras de ejemplo para colocarlo.");
+        }
 
         Header("Iconos y barra de arriba");
         changed |= Check("Icono de la habilidad delante de cada aviso", cfg.ShowActionIcons, v => cfg.ShowActionIcons = v);
@@ -410,6 +453,9 @@ public sealed class MainWindow : Window
 
         Save(changed);
     }
+
+    private int? usableCactbot;
+    private int UsableCactbot(Timelines tls) => usableCactbot ??= tls.UsableCactbotZones();
 
     private void DrawBackup()
     {

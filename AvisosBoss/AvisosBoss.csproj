@@ -6,7 +6,7 @@
     <Name>Avisos de Boss</Name>
     <InternalName>AvisosBoss</InternalName>
     <Punchline>Avisos en español de lo que hace y lo que elige cada boss.</Punchline>
-    <Description>Cuando un boss empieza a lanzar una habilidad, muestra en grande qué es (frontal, donut, raidwide, tankbuster...) y, si tiene varias versiones, cuál ha elegido: izquierda/derecha, dentro/fuera, elementos, colores... Puedes cambiar el texto, el color y el tamaño de cada aviso. Datos de habilidades obtenidos de BossMod Reborn (licencia BSD-3).</Description>
+    <Description>Cuando un boss empieza a lanzar una habilidad, muestra en grande qué es (frontal, donut, raidwide, tankbuster...) y, si tiene varias versiones, cuál ha elegido: izquierda/derecha, dentro/fuera, elementos, colores... Puedes cambiar el texto, el color y el tamaño de cada aviso. Datos de habilidades obtenidos de BossMod Reborn (licencia BSD-3) y líneas de tiempo de cactbot (licencia Apache 2.0).</Description>
     <Tags>avisos;callouts;boss;español;spanish</Tags>
     <RepoUrl>https://github.com/ngandul94-esp/AvisosBoss</RepoUrl>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -17,6 +17,7 @@
     <EmbeddedResource Include="Data\variants.json" LogicalName="AvisosBoss.variants.json" />
     <EmbeddedResource Include="Data\timelines.json" LogicalName="AvisosBoss.timelines.json" />
     <EmbeddedResource Include="Data\extras.json" LogicalName="AvisosBoss.extras.json" />
+    <EmbeddedResource Include="Data\cactbot.json" LogicalName="AvisosBoss.cactbot.json" />
   </ItemGroup>
 
   <ItemGroup>

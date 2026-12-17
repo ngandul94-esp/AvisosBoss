@@ -77,6 +77,14 @@ jobs:
           python -I tools/build_timelines.py AvisosBoss/Data/timelines.json "$env:RUNNER_TEMP\bm" "$env:RUNNER_TEMP\bmr"
           python -I tools/build_extras.py AvisosBoss/Data/extras.json "$env:RUNNER_TEMP\bmr" "$env:RUNNER_TEMP\bm"
 
+      - name: Actualizar líneas de tiempo desde cactbot
+        if: ${{ env.PLUGIN == 'AvisosBoss' && env.UPDATE_DATA == 'true' }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          git clone --depth 1 https://github.com/OverlayPlugin/cactbot.git "$env:RUNNER_TEMP\cactbot"
+          python -I tools/build_cactbot.py "$env:RUNNER_TEMP\cactbot" AvisosBoss/Data/cactbot.json
+
       - name: ¿Han cambiado los datos?
         if: ${{ env.AUTO == 'true' }}
         shell: pwsh
