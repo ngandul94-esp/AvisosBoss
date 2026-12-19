@@ -3,7 +3,7 @@
     "Author": "ngand",
     "Name": "Avisos de Boss",
     "InternalName": "AvisosBoss",
-    "AssemblyVersion": "1.10.0.0",
+    "AssemblyVersion": "1.11.0.0",
     "Description": "Cuando un boss empieza a lanzar una habilidad, muestra en grande qué es (frontal, donut, raidwide, tankbuster...) y, si tiene varias versiones, cuál ha elegido: izquierda/derecha, dentro/fuera, elementos, colores... Puedes cambiar el texto, el color y el tamaño de cada aviso. Datos de habilidades obtenidos de BossMod Reborn (licencia BSD-3) y líneas de tiempo de cactbot (licencia Apache 2.0).",
     "ApplicableVersion": "any",
     "Tags": [
@@ -22,11 +22,11 @@
     "AcceptsFeedback": true,
     "RepoUrl": "https://github.com/ngandul94-esp/AvisosBoss",
     "IconUrl": "https://raw.githubusercontent.com/ngandul94-esp/AvisosBoss/main/images/icon.png",
-    "DownloadLinkInstall": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/v1.10.0/latest.zip",
-    "DownloadLinkUpdate": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/v1.10.0/latest.zip",
-    "DownloadLinkTesting": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/v1.10.0/latest.zip",
+    "DownloadLinkInstall": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/v1.11.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/v1.11.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/v1.11.0/latest.zip",
     "IsHide": false,
     "IsTestingExclusive": false,
-    "LastUpdate": 1797684159
+    "LastUpdate": 1797689057
   }
 ]
