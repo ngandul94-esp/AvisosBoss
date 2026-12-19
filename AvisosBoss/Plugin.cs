@@ -16,6 +16,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IClientState ClientState { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
+    [PluginService] internal static ITargetManager TargetManager { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
     [PluginService] internal static ICondition Condition { get; private set; } = null!;
@@ -50,8 +51,12 @@ public sealed class Plugin : IDalamudPlugin
     private uint lastTerritory;
     private bool cheatAutoOpened;
 
+    /// <summary>La instancia del plugin, para las partes de la interfaz que son estáticas.</summary>
+    internal static Plugin Instance { get; private set; } = null!;
+
     public Plugin()
     {
+        Instance = this;
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
         foreach (var (id, _, _) in Configuration.CategoryDefaults) Configuration.Category(id);
 
@@ -60,6 +65,7 @@ public sealed class Plugin : IDalamudPlugin
         Overrides = new Overrides(PluginInterface.ConfigDirectory.FullName);
         Deaths.Init(PluginInterface.ConfigDirectory.FullName);
         Notes.Init(PluginInterface.ConfigDirectory.FullName);
+        Phases.Init(PluginInterface.ConfigDirectory.FullName);
         Watcher = new CastWatcher(this);
 
         MainWindow = new MainWindow(this);

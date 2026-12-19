@@ -30,6 +30,7 @@ public static class Backup
         public string ActiveProfile { get; set; } = "";
         public string? CustomCallouts { get; set; }   // contenido de mis_avisos.json
         public string? NotesText { get; set; }        // contenido de notas.json
+        public string? PhasesText { get; set; }       // contenido de fases.json
         public string? DeathsLog { get; set; }        // contenido de muertes.json
         public string? Learned { get; set; }          // contenido de lineas_aprendidas_v2.json
     }
@@ -55,6 +56,7 @@ public static class Backup
             ActiveProfile = cfg.ActiveProfile,
             CustomCallouts = Read("mis_avisos.json"),
             NotesText = Read(Notes.FileName),
+            PhasesText = Read(Phases.FileName),
             DeathsLog = Read(Deaths.FileName),
             Learned = includeLearned ? Read(LearnedTimelines.FileName) : null,
         };
@@ -133,6 +135,11 @@ public static class Backup
             {
                 File.WriteAllText(Path.Combine(dir, "mis_avisos.json"), d.CustomCallouts, Encoding.UTF8);
                 plugin.Overrides.Load();
+            }
+            if (d.PhasesText != null)
+            {
+                File.WriteAllText(Path.Combine(dir, Phases.FileName), d.PhasesText, Encoding.UTF8);
+                Phases.Reload();
             }
             if (d.NotesText != null)
             {

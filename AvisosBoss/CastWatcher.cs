@@ -222,6 +222,8 @@ public sealed class CastWatcher : IDisposable
             if (cfg.Category("tether").Enabled) CheckTethers();
             if (cfg.Category("debuff").Enabled) CheckDebuffs();
             if (cfg.SolutionsEnabled && cfg.Category("solution").Enabled) CheckSolutions();
+            if (cfg.PlanEnabled && cfg.Category("plan").Enabled) CheckPlan();
+            if (cfg.PhaseWarnings && cfg.Category("phase").Enabled) CheckPhase();
             Active.RemoveAll(a => a.Key != null && !a.SeenThisFrame);
         }
         catch (Exception e)
@@ -644,13 +646,42 @@ public sealed class CastWatcher : IDisposable
     }
 
     /// <summary>Crea o actualiza un aviso que dura mientras exista algo (un tether, un debuff).</summary>
+    // ================= Plan de mitigación y fases =================
+
+    private void CheckPlan()
+    {
+        var cfg = plugin.Configuration;
+        var enc = Timelines.CurrentEncounterKey;
+        if (enc == null || cfg.MitigationPlan.Count == 0) return;
+        var job = MitigationPlan.CurrentJob;
+        if (job.Length == 0) return;
+        var style = cfg.Category("plan");
+        foreach (var (ev, idx, inSecs) in Timelines.Upcoming(cfg.PlanLead))
+        {
+            if (!cfg.MitigationPlan.TryGetValue(MitigationPlan.Key(enc, idx, job), out var aid) || aid == 0) continue;
+            var name = GetActionName(aid);
+            var recast = MitigationPlan.Recast(aid);
+            var text = recast > 0.5f ? $"¡Usa {name}! (en recarga: {recast:0} s)" : $"¡Usa {name}!";
+            var key = $"plan:{enc}:{idx}";
+            var first = !Active.Exists(a => a.Key == key);
+            UpsertPersistent(key, new Resolved(text, null, null, "plan", style.Color, 1.2f, CurrentEncounter), name, Math.Max(0f, inSecs), null, false);
+            if (first) Diagnostics.Add($"PLAN: {text} para «{DescribeEvent(ev)}» en {inSecs:0.0} s");
+        }
+    }
+
+    private void CheckPhase()
+    {
+        var cfg = plugin.Configuration;
+        var r = Phases.Update(InCombat, cfg.PhaseLeadPct);
+        if (r == null) return;
+        var style = cfg.Category("phase");
+        UpsertPersistent("phase", new Resolved(r.Value.Text, null, null, "phase", style.Color, r.Value.Crossed ? 1.3f : 1.1f, CurrentEncounter),
+            "Fase", r.Value.Remaining, null, false);
+    }
+
     // ================= Ayuda para resolver =================
 
-    private readonly Dictionary<uint, int> myStatuses = new();
-    private readonly HashSet<uint> castsNow = new();
     private readonly Dictionary<uint, DateTime> myMarkerTimes = new();
-    private readonly HashSet<uint> myMarkersNow = new();
-    private readonly HashSet<uint> myTethersNow = new();
     private readonly List<TetherNow> solutionTethers = new();
     private readonly List<(CountRule Rule, uint Target, DateTime Until)> activeCounts = new();
 
@@ -658,31 +689,42 @@ public sealed class CastWatcher : IDisposable
     public List<uint> RecentMyMarkers { get; } = new();
     private readonly HashSet<string> solutionsShown = new();
 
-    /// <summary>Estados que llevas ahora (id → acumulaciones), para el editor de soluciones.</summary>
-    public IReadOnlyDictionary<uint, int> MyStatusesNow => myStatuses;
+
+    private readonly Solutions.Now solNow = new();
 
     private void CheckSolutions()
     {
         var cfg = plugin.Configuration;
         var me = Plugin.ObjectTable.LocalPlayer;
         if (me == null) return;
-        myStatuses.Clear();
+        var sn = solNow;
+        sn.Zone = Plugin.ClientState.TerritoryType;
+        sn.Role = Solutions.CurrentRole();
+        sn.MyStatuses.Clear();
         foreach (var st in me.StatusList)
-            if (st.StatusId != 0) myStatuses[st.StatusId] = (int)st.Param;
-        castsNow.Clear();
-        foreach (var c in castingInfo.Values) castsNow.Add(c.Aid);
+            if (st.StatusId != 0) sn.MyStatuses[st.StatusId] = (int)st.Param;
+        sn.EnemyStatuses.Clear();
+        foreach (var o in Plugin.ObjectTable)
+            if (o is IBattleNpc npc && npc.BattleNpcKind == BattleNpcSubKind.Combatant && !npc.IsDead)
+                foreach (var st in npc.StatusList)
+                    if (st.StatusId != 0) sn.EnemyStatuses[st.StatusId] = Math.Max(sn.EnemyStatuses.GetValueOrDefault(st.StatusId), (int)st.Param);
+        sn.TargetStatuses.Clear();
+        if (Plugin.TargetManager.Target is IBattleChara tgt)
+            foreach (var st in tgt.StatusList)
+                if (st.StatusId != 0) sn.TargetStatuses[st.StatusId] = (int)st.Param;
+        sn.Casts.Clear();
+        foreach (var c in castingInfo.Values) sn.Casts.Add(c.Aid);
         var now = DateTime.Now;
-        myMarkersNow.Clear();
         foreach (var k in new List<uint>(myMarkerTimes.Keys))
             if ((now - myMarkerTimes[k]).TotalSeconds > 60) myMarkerTimes.Remove(k);
+        sn.Markers.Clear();
         foreach (var (m, t) in myMarkerTimes)
-            if ((now - t).TotalSeconds <= Math.Max(3f, cfg.MarkerSeconds)) myMarkersNow.Add(m);
-        myTethersNow.Clear();
+            if ((now - t).TotalSeconds <= Math.Max(3f, cfg.MarkerSeconds)) sn.Markers.Add(m);
+        sn.Tethers.Clear();
         Events.ReadTethers(solutionTethers);
         foreach (var t in solutionTethers)
-            if (Events.IsMe(t.SourceId) || Events.IsMe(t.TargetId)) myTethersNow.Add(t.TetherId);
+            if (Events.IsMe(t.SourceId) || Events.IsMe(t.TargetId)) sn.Tethers.Add(t.TetherId);
 
-        var zone = Plugin.ClientState.TerritoryType;
         var style = cfg.Category("solution");
         var shownNow = new HashSet<string>();
         void Show(Solution s)
@@ -699,9 +741,9 @@ public sealed class CastWatcher : IDisposable
             if (first) Diagnostics.Add($"AYUDA: {s.Text} ({s.Source}, estado {s.Status}, casteo {s.Cast}, marcador {s.Marker}, tether {s.Tether})");
         }
         foreach (var s in Solutions.BuiltIn)
-            if (!cfg.DisabledSolutions.Contains(s.Id) && Solutions.Applies(s, zone, myStatuses, castsNow, myMarkersNow, myTethersNow)) Show(s);
+            if (!cfg.DisabledSolutions.Contains(s.Id) && Solutions.Applies(s, sn)) Show(s);
         foreach (var s in cfg.MySolutions)
-            if (s.Enabled && Solutions.Applies(s, zone, myStatuses, castsNow, myMarkersNow, myTethersNow)) Show(s);
+            if (s.Enabled && Solutions.Applies(s, sn)) Show(s);
 
         // Contadores: cuántos jugadores hay dentro del círculo del marcado
         activeCounts.RemoveAll(c => now > c.Until);

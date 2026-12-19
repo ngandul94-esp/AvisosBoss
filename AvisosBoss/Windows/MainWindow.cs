@@ -189,6 +189,28 @@ public sealed class MainWindow : Window
             if (ImGui.RadioButton("Todos los roles", cfg.MitigationWho == MitigationWho.Everyone)) { cfg.MitigationWho = MitigationWho.Everyone; changed = true; }
         }
 
+        Header("Mi plan de mitigación");
+        ImGui.TextWrapped("En la chuleta de cada combate con línea de tiempo eliges qué habilidad tuya usar en cada raidwide y tankbuster (un plan por job). El plugin te avisa antes: «¡Usa Reprisal!», y te dice si está en recarga.");
+        changed |= Check("Avisarme de mi plan de mitigación", cfg.PlanEnabled, v => cfg.PlanEnabled = v);
+        if (cfg.PlanEnabled)
+        {
+            using var indent = ImRaii.PushIndent(20f, true);
+            var pl = cfg.PlanLead;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Con cuánta antelación", ref pl, 2f, 15f, "%.0f s")) { cfg.PlanLead = pl; changed = true; }
+        }
+
+        Header("Cambios de fase");
+        ImGui.TextWrapped("Avisa cuando la vida del boss se acerca al % en el que cambia de fase («Cambio de fase al 65 % · queda 3 %»). El plugin aprende esos % de tus intentos (cuando el boss se vuelve inatacable a mitad de pelea) y también puedes escribirlos en la chuleta.");
+        changed |= Check("Avisar de los cambios de fase", cfg.PhaseWarnings, v => cfg.PhaseWarnings = v);
+        if (cfg.PhaseWarnings)
+        {
+            using var indent = ImRaii.PushIndent(20f, true);
+            var pp = cfg.PhaseLeadPct;
+            ImGui.SetNextItemWidth(220);
+            if (ImGui.SliderFloat("Avisar cuando falte menos de", ref pp, 1f, 15f, "%.0f %% de vida")) { cfg.PhaseLeadPct = pp; changed = true; }
+        }
+
         Header("Para aprender los combates");
         changed |= Check("Abrir la chuleta del combate al empezar uno conocido", cfg.CheatSheetAuto, v => cfg.CheatSheetAuto = v);
         if (!cfg.CheatSheetAuto)
@@ -523,7 +545,7 @@ public sealed class MainWindow : Window
                 if (ImGui.SmallButton("Editar"))
                 {
                     editingOriginal = s;
-                    editing = new Solution { Id = s.Id, Encounter = s.Encounter, Zone = s.Zone, Status = s.Status, MinStacks = s.MinStacks, Cast = s.Cast, Marker = s.Marker, Tether = s.Tether, Text = s.Text, Source = s.Source, Enabled = s.Enabled };
+                    editing = new Solution { Id = s.Id, Encounter = s.Encounter, Zone = s.Zone, Status = s.Status, Subject = s.Subject, Roles = s.Roles, MinStacks = s.MinStacks, Cast = s.Cast, Marker = s.Marker, Tether = s.Tether, Text = s.Text, Source = s.Source, Enabled = s.Enabled };
                     editingIsNew = false;
                 }
                 ImGui.SameLine();
@@ -581,7 +603,21 @@ public sealed class MainWindow : Window
     private string Describe(Solution s)
     {
         var parts = new List<string>();
-        if (s.Status != 0) parts.Add($"si tienes «{Solutions.StatusName(s.Status)}»{(s.MinStacks > 0 ? $" ×{s.MinStacks}" : "")}");
+        if (s.Status != 0)
+        {
+            var who = s.Subject switch { 1 => "si un enemigo tiene", 2 => "si tu objetivo tiene", _ => "si tienes" };
+            parts.Add($"{who} «{Solutions.StatusName(s.Status)}»{(s.MinStacks > 0 ? $" ×{s.MinStacks}" : "")}");
+        }
+        if (s.Roles.Length > 0)
+        {
+            var names = new List<string>();
+            foreach (var r in s.Roles.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var i = Array.IndexOf(Solutions.RoleIds, r);
+                names.Add(i >= 0 ? Solutions.RoleNames[i] : r);
+            }
+            parts.Add("solo " + string.Join("/", names));
+        }
         if (s.Cast != 0) parts.Add($"mientras castea «{Solutions.ActionName(s.Cast)}»");
         if (s.Marker != 0) parts.Add($"si te ponen el marcador {s.Marker}{MarkerName(s.Marker)}");
         if (s.Tether != 0) parts.Add($"si tienes el tether {s.Tether}{TetherName(s.Tether)}");
@@ -635,6 +671,23 @@ public sealed class MainWindow : Window
             }
         }
         else ImGui.TextDisabled("Cuando lleves el debuff, ábrelo aquí y podrás elegirlo con un clic.");
+        var subject = s.Subject;
+        ImGui.SetNextItemWidth(220);
+        if (ImGui.Combo("Sobre quién está el estado", ref subject, "Sobre mí\0Sobre un enemigo (el boss...)\0Sobre mi objetivo\0")) s.Subject = subject;
+        if (s.Subject != 0)
+        {
+            var tgt = Plugin.TargetManager.Target as Dalamud.Game.ClientState.Objects.Types.IBattleChara;
+            if (tgt != null && tgt.StatusList.Length > 0)
+            {
+                ImGui.TextDisabled("Estados de tu objetivo ahora:");
+                foreach (var status in tgt.StatusList)
+                {
+                    if (status.StatusId == 0) continue;
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton($"{Solutions.StatusName(status.StatusId)}##tst{status.StatusId}")) s.Status = status.StatusId;
+                }
+            }
+        }
         var st = (int)s.Status;
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputInt("Número del estado", ref st)) s.Status = (uint)Math.Max(0, st);
@@ -707,6 +760,22 @@ public sealed class MainWindow : Window
         var tt = (int)s.Tether;
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputInt("Número del tether", ref tt)) s.Tether = (uint)Math.Max(0, tt);
+
+        // Para qué roles
+        ImGui.Spacing();
+        ImGui.TextUnformatted("Solo para estos roles (ninguno marcado = todos):");
+        var roles = new List<string>(s.Roles.Split(',', StringSplitOptions.RemoveEmptyEntries));
+        for (var r = 0; r < Solutions.RoleIds.Length; ++r)
+        {
+            ImGui.SameLine();
+            var on = roles.Contains(Solutions.RoleIds[r]);
+            if (ImGui.Checkbox($"{Solutions.RoleNames[r]}##role{r}", ref on))
+            {
+                if (on) roles.Add(Solutions.RoleIds[r]);
+                else roles.Remove(Solutions.RoleIds[r]);
+                s.Roles = string.Join(",", roles);
+            }
+        }
 
         // Dónde
         ImGui.Spacing();

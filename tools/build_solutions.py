@@ -36,8 +36,21 @@ TRADUCCIONES = {
     "Toad breath melts a cage, leave one for curtain call": "El aliento de sapo derrite una jaula: deja una para el final",
     "Stand on red (Ireful) side!": "Ponte en el lado ROJO",
     "Stand on white (Sullen) side!": "Ponte en el lado BLANCO",
+    # Estados del boss o de tu objetivo
+    "Target is invincible - switch target!": "Tu objetivo es invencible: ¡cambia de objetivo!",
+    "Target resists ranged - switch target!": "Tu objetivo resiste el daño a distancia: ¡cambia de objetivo!",
+    "Target resists magic - switch target!": "Tu objetivo resiste la magia: ¡cambia de objetivo!",
+    "Move the bosses apart! ": "¡Separa a los bosses!",
+    "Move the bosses apart!": "¡Separa a los bosses!",
+    "Next Spark hits 3 times: tank swap!": "El siguiente Spark pega 3 veces: ¡cambio de tanque!",
+    "Next Spark hits 2 times: tank swap!": "El siguiente Spark pega 2 veces: ¡cambio de tanque!",
 }
 STACKS = {"Headache x3: the next Gobjab stuns you, swap tanks!": 3}
+# Indicaciones que solo interesan a un rol aunque BossMod no lo filtre
+ROLES = {
+    "Next Spark hits 3 times: tank swap!": "tank",
+    "Next Spark hits 2 times: tank swap!": "tank",
+}
 
 COND_RE = re.compile(
     r'(?:else\s+)?if\s*\((?P<c>[^\n]*?SID\.(?P<sid>\w+)[^\n]*?)\)\s*\n?\s*\{?\s*\n?\s*hints\.Add\("(?P<t>[^"{}]{4,120})"')
@@ -70,9 +83,22 @@ def main():
                 continue
             if '== null' in c or 'is null' in c:
                 continue
-            # Solo estados sobre ti mismo
-            if not re.search(r'\b(actor|pc)\.FindStatus', c):
+            # Sobre quién: tú (0), un enemigo/el boss (1) o tu objetivo (2)
+            if re.search(r'\b(actor|pc)\.FindStatus', c):
+                subject = 0
+            elif re.search(r'\b(boss|Module\.PrimaryActor|PrimaryActor|_boss)\.FindStatus', c):
+                subject = 1
+            elif re.search(r'\btarget\.FindStatus', c):
+                subject = 2
+            else:
                 continue
+            roles = []
+            if 'ClassCategory.PhysRanged' in c:
+                roles.append('ranged')
+            if 'ClassCategory.Caster' in c:
+                roles.append('caster')
+            if 'ClassCategory.Healer' in c:
+                roles.append('healer')
             sid_val = sids.get(ns, {}).get(sid)
             if sid_val is None:
                 continue
@@ -85,6 +111,8 @@ def main():
                 'Id': f'bm:{enc}:{sid_val}',
                 'Encounter': enc,
                 'Status': sid_val,
+                'Subject': subject,
+                'Roles': ROLES.get(text, ','.join(roles)),
                 'MinStacks': STACKS.get(text, 0),
                 'Cast': 0,
                 'Text': TRADUCCIONES[text],
@@ -99,6 +127,8 @@ def main():
             'Id': f'manual:AngraMainyu:{status}',
             'Encounter': 'RealmReborn.Alliance.A31AngraMainyu',
             'Status': status,
+            'Subject': 0,
+            'Roles': '',
             'MinStacks': 0,
             'Cast': 3272,
             'Text': text,

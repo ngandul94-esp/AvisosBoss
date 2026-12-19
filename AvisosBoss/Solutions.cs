@@ -15,7 +15,9 @@ public sealed class Solution
     public string Id { get; set; } = "";
     public string Encounter { get; set; } = "";   // combate de BossMod (namespace) en el que vale; vacío = cualquiera
     public uint Zone { get; set; }                  // en las tuyas: zona en la que vale (0 = en cualquier sitio)
-    public uint Status { get; set; }                // estado sobre ti (0 = no hace falta)
+    public uint Status { get; set; }                // estado (0 = no hace falta); sobre quién, según Subject
+    public int Subject { get; set; }                // 0 = sobre ti, 1 = sobre un enemigo (el boss...), 2 = sobre tu objetivo
+    public string Roles { get; set; } = "";          // solo para estos roles: tank, healer, melee, ranged, caster (vacío = todos)
     public int MinStacks { get; set; }
     public uint Cast { get; set; }                  // habilidad que tiene que estar casteándose (0 = no hace falta)
     public uint Marker { get; set; }                // marcador sobre tu cabeza (0 = no hace falta)
@@ -85,21 +87,55 @@ public static class Solutions
 
     public static bool HasCondition(Solution s) => s.Status != 0 || s.Cast != 0 || s.Marker != 0 || s.Tether != 0;
 
-    /// <summary>¿Vale esta solución aquí y ahora?</summary>
-    public static bool Applies(Solution s, uint zone, IReadOnlyDictionary<uint, int> myStatuses, HashSet<uint> castsNow, HashSet<uint> myMarkers, HashSet<uint> myTethers)
+    /// <summary>Lo que está pasando ahora, para comprobar las soluciones.</summary>
+    public sealed class Now
     {
+        public uint Zone;
+        public string Role = "";
+        public readonly Dictionary<uint, int> MyStatuses = new();
+        public readonly Dictionary<uint, int> EnemyStatuses = new();
+        public readonly Dictionary<uint, int> TargetStatuses = new();
+        public readonly HashSet<uint> Casts = new();
+        public readonly HashSet<uint> Markers = new();
+        public readonly HashSet<uint> Tethers = new();
+    }
+
+    public static readonly string[] RoleIds = { "tank", "healer", "melee", "ranged", "caster" };
+    public static readonly string[] RoleNames = { "Tanque", "Sanador", "Melé", "Distancia físico", "Mágico" };
+
+    /// <summary>Tu rol: tank, healer, melee, ranged (físico a distancia) o caster.</summary>
+    public static string CurrentRole()
+    {
+        var cj = Plugin.ObjectTable.LocalPlayer?.ClassJob.ValueNullable;
+        if (cj == null) return "";
+        return cj.Value.Role switch
+        {
+            1 => "tank",
+            2 => "melee",
+            4 => "healer",
+            3 => cj.Value.Abbreviation.ExtractText() is "BRD" or "MCH" or "DNC" or "ARC" ? "ranged" : "caster",
+            _ => "",
+        };
+    }
+
+    /// <summary>¿Vale esta solución aquí y ahora?</summary>
+    public static bool Applies(Solution s, Now now)
+    {
+        var zone = now.Zone;
+        if (s.Roles.Length > 0 && (now.Role.Length == 0 || Array.IndexOf(s.Roles.Split(','), now.Role) < 0)) return false;
         if (s.Text.Length == 0 || !HasCondition(s)) return false;
         var where = s.Zone != 0 ? s.Zone : ZoneOf(s.Encounter);
         if (s.Encounter.Length > 0 || s.Zone != 0)
             if (where == 0 || where != zone) return false;
         if (s.Status != 0)
         {
-            if (!myStatuses.TryGetValue(s.Status, out var stacks)) return false;
+            var statuses = s.Subject switch { 1 => now.EnemyStatuses, 2 => now.TargetStatuses, _ => now.MyStatuses };
+            if (!statuses.TryGetValue(s.Status, out var stacks)) return false;
             if (s.MinStacks > 0 && stacks < s.MinStacks) return false;
         }
-        if (s.Cast != 0 && !castsNow.Contains(s.Cast)) return false;
-        if (s.Marker != 0 && !myMarkers.Contains(s.Marker)) return false;
-        if (s.Tether != 0 && !myTethers.Contains(s.Tether)) return false;
+        if (s.Cast != 0 && !now.Casts.Contains(s.Cast)) return false;
+        if (s.Marker != 0 && !now.Markers.Contains(s.Marker)) return false;
+        if (s.Tether != 0 && !now.Tethers.Contains(s.Tether)) return false;
         return true;
     }
 }

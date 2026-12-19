@@ -51,6 +51,17 @@ public sealed class Timelines
 
     public int Count => timelines.Count;
 
+    /// <summary>Combate (namespace de BossMod o «cactbot:...») de la línea de tiempo que se está siguiendo.</summary>
+    public string? CurrentEncounterKey => currentTl >= 0 ? timelines[currentTl].Encounter : null;
+
+    /// <summary>Línea de tiempo de BossMod de un combate de la lista («Dawntrail · Alliance · ...»).</summary>
+    public Timeline? FindByKey(string encounterKey)
+    {
+        foreach (var t in timelines)
+            if (!t.FromCactbot && Database.EncounterFromNamespace(t.Encounter) == encounterKey) return t;
+        return null;
+    }
+
     /// <summary>Número de tramos (bosses) de cactbot y de zonas distintas.</summary>
     public int CactbotBosses { get; private set; }
     public int CactbotZones { get; private set; }

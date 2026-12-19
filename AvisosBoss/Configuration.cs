@@ -82,6 +82,13 @@ public class Configuration : IPluginConfiguration
 
     // Ayuda para resolver: «si tienes tal debuff, haz esto»
     public bool SolutionsEnabled { get; set; } = true;
+
+    // Plan de mitigación (por combate y job) y avisos de cambio de fase
+    public bool PlanEnabled { get; set; } = true;
+    public float PlanLead { get; set; } = 5f;                   // segundos de antelación
+    public Dictionary<string, uint> MitigationPlan { get; set; } = new();
+    public bool PhaseWarnings { get; set; } = true;
+    public float PhaseLeadPct { get; set; } = 5f;               // avisar cuando falte menos de este % para el cambio
     public List<string> DisabledSolutions { get; set; } = new(); // soluciones del plugin que has apagado
     public List<Solution> MySolutions { get; set; } = new();
 
@@ -242,6 +249,8 @@ public class Configuration : IPluginConfiguration
         ("next", "Siguiente mecánica (según la línea de tiempo del combate)", new(0.65f, 0.8f, 1f, 1f)),
         ("mitigation", "Recordatorio de mitigación (antes de raidwides y tankbusters)", new(0.5f, 0.9f, 1f, 1f)),
         ("solution", "Ayuda para resolver (dónde ponerte según tu debuff)", new(0.4f, 1f, 0.55f, 1f)),
+        ("plan", "Mi plan de mitigación («¡Usa Reprisal!»)", new(0.55f, 0.8f, 1f, 1f)),
+        ("phase", "Cambio de fase por vida del boss", new(0.8f, 0.6f, 1f, 1f)),
     ];
 
     public CategoryStyle Category(string id)

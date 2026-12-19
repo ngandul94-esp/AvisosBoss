@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Dalamud.Interface.Utility;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Utility.Raii;
@@ -89,9 +91,92 @@ public sealed class CheatSheetWindow : Window
         ImGui.Separator();
     }
 
+    /// <summary>Plan de mitigación: qué habilidad tuya usar en cada raidwide y tankbuster de la línea de tiempo.</summary>
+    private static void DrawPlan(EncounterInfo e, Configuration cfg)
+    {
+        var plugin = Plugin.Instance;
+        var tl = plugin.Watcher.Timelines.FindByKey(e.Key);
+        if (tl == null) return;
+        var job = MitigationPlan.CurrentJob;
+        using var node = ImRaii.TreeNode($"Mi plan de mitigación{(job.Length > 0 ? $" ({job})" : "")}###plan");
+        if (!node) return;
+        if (job.Length == 0 || !MitigationPlan.Actions.TryGetValue(job, out var actions))
+        {
+            ImGui.TextDisabled("Entra con un job de combate para preparar tu plan (se guarda uno por job).");
+            return;
+        }
+        ImGui.TextDisabled($"Elige qué usar en cada golpe fuerte. Te avisará {cfg.PlanLead:0} s antes: «¡Usa ...!».");
+        var changed = false;
+        var shown = 0;
+        var scale = ImGuiHelpers.GlobalScale;
+        for (var i = 0; i < tl.Events.Count; ++i)
+        {
+            var ev = tl.Events[i];
+            Resolved? info = null;
+            foreach (var aid in ev.Aids)
+            {
+                info = plugin.Watcher.Resolve(aid, ignoreFilters: true);
+                if (info != null) break;
+            }
+            if (info == null || info.Cat is not ("raidwide" or "tank")) continue;
+            shown++;
+            using var id = ImRaii.PushId(i);
+            var key = MitigationPlan.Key(tl.Encounter, i, job);
+            cfg.MitigationPlan.TryGetValue(key, out var current);
+            ImGui.TextUnformatted($"{(int)(ev.T / 60)}:{(int)(ev.T % 60):00}");
+            ImGui.SameLine(55 * scale);
+            ImGui.SetNextItemWidth(170 * scale);
+            using (var combo = ImRaii.Combo("##act", current == 0 ? "—" : Solutions.ActionName(current)))
+            {
+                if (combo)
+                {
+                    if (ImGui.Selectable("— (nada)", current == 0)) { cfg.MitigationPlan.Remove(key); changed = true; }
+                    foreach (var a in actions)
+                        if (ImGui.Selectable(Solutions.ActionName(a), a == current)) { cfg.MitigationPlan[key] = a; changed = true; }
+                }
+            }
+            ImGui.SameLine();
+            ImGui.TextColored(cfg.Category(info.Cat).Color, plugin.Watcher.DescribeEvent(ev));
+        }
+        if (shown == 0) ImGui.TextDisabled("En esta línea de tiempo no hay raidwides ni tankbusters reconocidos.");
+        if (changed) cfg.Save();
+    }
+
+    private static string phaseInput = "";
+
+    /// <summary>Cambios de fase por vida del boss: aprendidos de tus intentos o escritos por ti.</summary>
+    private static void DrawPhases(EncounterInfo e)
+    {
+        var key = Phases.KeyForEncounter(e.Key);
+        if (key == null) return;
+        var points = Phases.PointsFor(key);
+        using var node = ImRaii.TreeNode($"Cambios de fase por vida ({points.Count})###phases");
+        if (!node) return;
+        ImGui.TextDisabled("Se aprenden solos cuando el boss se vuelve inatacable a mitad de pelea; también puedes añadirlos tú.");
+        Phases.Point? remove = null;
+        foreach (var p in points)
+        {
+            using var id = ImRaii.PushId($"{p.Pct}");
+            ImGui.BulletText($"{p.Pct:0.#} %  ({(p.Manual ? "escrito por ti" : $"aprendido, visto {p.Seen} {(p.Seen == 1 ? "vez" : "veces")}")})");
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Quitar")) remove = p;
+        }
+        if (remove != null) Phases.Remove(key, remove);
+        ImGui.SetNextItemWidth(70 * ImGuiHelpers.GlobalScale);
+        ImGui.InputTextWithHint("##phase", "65", ref phaseInput, 6);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Añadir %") && float.TryParse(phaseInput.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var pct) && pct is > 0 and < 100)
+        {
+            Phases.Add(key, e.Boss, pct, true);
+            phaseInput = "";
+        }
+    }
+
     public static void DrawDetails(EncounterInfo e, Configuration cfg)
     {
         DrawNotes(e);
+        DrawPlan(e, cfg);
+        DrawPhases(e);
         var deaths = Deaths.Top(e.Key, 3);
         if (deaths.Count > 0)
         {
