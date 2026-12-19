@@ -578,7 +578,7 @@ public sealed class MainWindow : Window
         if (changed) cfg.Save();
     }
 
-    private static string Describe(Solution s)
+    private string Describe(Solution s)
     {
         var parts = new List<string>();
         if (s.Status != 0) parts.Add($"si tienes «{Solutions.StatusName(s.Status)}»{(s.MinStacks > 0 ? $" ×{s.MinStacks}" : "")}");
