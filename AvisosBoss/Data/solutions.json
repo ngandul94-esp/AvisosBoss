@@ -1,0 +1,290 @@
+[
+ {
+  "Id": "bm:Dawntrail.Unreal.Un5Shinryu:210",
+  "Encounter": "Dawntrail.Unreal.Un5Shinryu",
+  "Status": 210,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Doom: ¡sal del charco!",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Endwalker.Raid.P1NErichthonios:2740",
+  "Encounter": "Endwalker.Raid.P1NErichthonios",
+  "Status": 2740,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve a un cuadrante FRÍO",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Endwalker.Raid.P1NErichthonios:2739",
+  "Encounter": "Endwalker.Raid.P1NErichthonios",
+  "Status": 2739,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve a un cuadrante CALIENTE",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Global.CrucibleOfTheUnbroken.SecondBoard.LoosefroxInkyjots:567",
+  "Encounter": "Global.CrucibleOfTheUnbroken.SecondBoard.LoosefroxInkyjots",
+  "Status": 567,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "¡Sal de las arenas movedizas!",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Global.CrucibleOfTheUnbroken.ThirdBoard.SirenPiece:5710",
+  "Encounter": "Global.CrucibleOfTheUnbroken.ThirdBoard.SirenPiece",
+  "Status": 5710,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Mata al bicho que te tiene atrapado",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Dungeon.D10PharosSiriusHard.D101GhrahLuminary:958",
+  "Encounter": "Heavensward.Dungeon.D10PharosSiriusHard.D101GhrahLuminary",
+  "Status": 958,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Pasa la marca (Prey) a un enemigo que da vueltas antes de que acabe",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Dungeon.D14HullbreakerIsleHard.D143Slafyrsyn:1067",
+  "Encounter": "Heavensward.Dungeon.D14HullbreakerIsleHard.D143Slafyrsyn",
+  "Status": 1067,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Toca un cofre de POCIÓN para curar el veneno (evita los de bomba)",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Dungeon.D16GreatGubalLibraryHard.D162LiquidFlame:1135",
+  "Encounter": "Heavensward.Dungeon.D16GreatGubalLibraryHard.D162LiquidFlame",
+  "Status": 1135,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve al símbolo del SOL que brilla",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Dungeon.D16GreatGubalLibraryHard.D162LiquidFlame:1136",
+  "Encounter": "Heavensward.Dungeon.D16GreatGubalLibraryHard.D162LiquidFlame",
+  "Status": 1136,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve al símbolo de la LUNA que brilla",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Extreme.Ex2Bismarck:717",
+  "Encounter": "Heavensward.Extreme.Ex2Bismarck",
+  "Status": 717,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Viento: ataca a Ul'sanuwa (agua), no a So'sanuwa",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Extreme.Ex2Bismarck:718",
+  "Encounter": "Heavensward.Extreme.Ex2Bismarck",
+  "Status": 718,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Agua: ataca a So'sanuwa (viento), no a Ul'sanuwa",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Raid.A1NOppressor:562",
+  "Encounter": "Heavensward.Raid.A1NOppressor",
+  "Status": 562,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Te persiguen los misiles: aléjate del grupo",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Raid.A5NRatfinxTwinkledinks:995",
+  "Encounter": "Heavensward.Raid.A5NRatfinxTwinkledinks",
+  "Status": 995,
+  "MinStacks": 3,
+  "Cast": 0,
+  "Text": "Dolor de cabeza x3: el siguiente golpe te aturde, ¡cambio de tanque!",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Raid.A6NSwindler:1022",
+  "Encounter": "Heavensward.Raid.A6NSwindler",
+  "Status": 1022,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve a la zona BAJA",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Raid.A6NSwindler:1021",
+  "Encounter": "Heavensward.Raid.A6NSwindler",
+  "Status": 1021,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve a la zona ALTA",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Raid.A8NBruteJustice:1022",
+  "Encounter": "Heavensward.Raid.A8NBruteJustice",
+  "Status": 1022,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve a la zona BAJA",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Raid.A8NBruteJustice:1021",
+  "Encounter": "Heavensward.Raid.A8NBruteJustice",
+  "Status": 1021,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve a la zona ALTA",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Raid.A8NOnslaughter:1022",
+  "Encounter": "Heavensward.Raid.A8NOnslaughter",
+  "Status": 1022,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve a la zona BAJA",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Raid.A8NOnslaughter:1021",
+  "Encounter": "Heavensward.Raid.A8NOnslaughter",
+  "Status": 1021,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve a la zona ALTA",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Savage.A8SBurdenOfTheSon:1022",
+  "Encounter": "Heavensward.Savage.A8SBurdenOfTheSon",
+  "Status": 1022,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve a la zona BAJA",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Savage.A8SBurdenOfTheSon:1021",
+  "Encounter": "Heavensward.Savage.A8SBurdenOfTheSon",
+  "Status": 1021,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve a la zona ALTA",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Heavensward.Savage.A8SBurdenOfTheSon:1048",
+  "Encounter": "Heavensward.Savage.A8SBurdenOfTheSon",
+  "Status": 1048,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Quédate en tu casilla y destruye tu regulador",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:RealmReborn.Alliance.A23Amon:511",
+  "Encounter": "RealmReborn.Alliance.A23Amon",
+  "Status": 511,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "El aliento de sapo derrite una jaula: deja una para el final",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Shadowbringers.Extreme.Ex3Hades:1382",
+  "Encounter": "Shadowbringers.Extreme.Ex3Hades",
+  "Status": 1382,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Deja que te dé UN círculo (Ancient Circle) para quitarte el debuff",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Stormblood.Alliance.A32Agrias:1734",
+  "Encounter": "Stormblood.Alliance.A32Agrias",
+  "Status": 1734,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Usa Heavenly Sword en las trampas y los escudos",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Stormblood.Alliance.A35UltimaP2:1284",
+  "Encounter": "Stormblood.Alliance.A35UltimaP2",
+  "Status": 1284,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ponte dentro del círculo del boss para poder usar habilidades",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Stormblood.Dungeon.D08TempleOfTheFist.D082Arbuda:1135",
+  "Encounter": "Stormblood.Dungeon.D08TempleOfTheFist.D082Arbuda",
+  "Status": 1135,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve al símbolo del SOL que brilla",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Stormblood.Dungeon.D08TempleOfTheFist.D082Arbuda:1136",
+  "Encounter": "Stormblood.Dungeon.D08TempleOfTheFist.D082Arbuda",
+  "Status": 1136,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Ve al símbolo de la LUNA que brilla",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Stormblood.Raid.O5NPhantomTrain:1253",
+  "Encounter": "Stormblood.Raid.O5NPhantomTrain",
+  "Status": 1253,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Llévalo a la parte de atrás del tren",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "bm:Stormblood.Raid.O5NPhantomTrain:938",
+  "Encounter": "Stormblood.Raid.O5NPhantomTrain",
+  "Status": 938,
+  "MinStacks": 0,
+  "Cast": 0,
+  "Text": "Deja que te atrape un fantasma",
+  "Source": "BossMod"
+ },
+ {
+  "Id": "manual:AngraMainyu:636",
+  "Encounter": "RealmReborn.Alliance.A31AngraMainyu",
+  "Status": 636,
+  "MinStacks": 0,
+  "Cast": 3272,
+  "Text": "Ponte en el lado ROJO",
+  "Source": "Manual"
+ },
+ {
+  "Id": "manual:AngraMainyu:637",
+  "Encounter": "RealmReborn.Alliance.A31AngraMainyu",
+  "Status": 637,
+  "MinStacks": 0,
+  "Cast": 3272,
+  "Text": "Ponte en el lado BLANCO",
+  "Source": "Manual"
+ }
+]

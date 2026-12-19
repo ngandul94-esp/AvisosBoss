@@ -80,6 +80,11 @@ public class Configuration : IPluginConfiguration
     public bool ShortTexts { get; set; } = false;
     public bool UseCactbotTimelines { get; set; } = true;
 
+    // Ayuda para resolver: «si tienes tal debuff, haz esto»
+    public bool SolutionsEnabled { get; set; } = true;
+    public List<string> DisabledSolutions { get; set; } = new(); // soluciones del plugin que has apagado
+    public List<Solution> MySolutions { get; set; } = new();
+
     // Punto en los pies: el centro del personaje, que es lo que el juego mira para saber si un AoE te da
     public bool HitboxDot { get; set; } = false;
     public bool HitboxOnlyInCombat { get; set; } = false;
@@ -236,6 +241,7 @@ public class Configuration : IPluginConfiguration
         ("debuff", "Debuffs de bosses sobre ti (Doom...)", new(1f, 0.35f, 0.55f, 1f)),
         ("next", "Siguiente mecánica (según la línea de tiempo del combate)", new(0.65f, 0.8f, 1f, 1f)),
         ("mitigation", "Recordatorio de mitigación (antes de raidwides y tankbusters)", new(0.5f, 0.9f, 1f, 1f)),
+        ("solution", "Ayuda para resolver (dónde ponerte según tu debuff)", new(0.4f, 1f, 0.55f, 1f)),
     ];
 
     public CategoryStyle Category(string id)

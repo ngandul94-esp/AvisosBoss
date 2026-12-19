@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+using Lumina.Excel.Sheets;
+
+namespace AvisosBoss;
+
+/// <summary>
+/// Una solución: «si tienes el estado X (y, si se indica, mientras se castea Y) → muestra este texto».
+/// Las del plugin vienen de BossMod (traducidas) o están hechas a mano; las tuyas se guardan en la configuración.
+/// </summary>
+public sealed class Solution
+{
+    public string Id { get; set; } = "";
+    public string Encounter { get; set; } = "";   // combate de BossMod (namespace) en el que vale; vacío = cualquiera
+    public uint Zone { get; set; }                  // en las tuyas: zona en la que vale (0 = en cualquier sitio)
+    public uint Status { get; set; }                // estado sobre ti (0 = no hace falta)
+    public int MinStacks { get; set; }
+    public uint Cast { get; set; }                  // habilidad que tiene que estar casteándose (0 = no hace falta)
+    public string Text { get; set; } = "";
+    public string Source { get; set; } = "";        // BossMod, Manual o Mío
+    public bool Enabled { get; set; } = true;       // solo en las tuyas
+}
+
+public static class Solutions
+{
+    public static readonly List<Solution> BuiltIn = new();
+    private static readonly Dictionary<string, uint> zoneOfEncounter = new();
+
+    static Solutions()
+    {
+        try
+        {
+            using var s = typeof(Solutions).Assembly.GetManifestResourceStream("AvisosBoss.solutions.json");
+            if (s == null) return;
+            using var r = new StreamReader(s);
+            BuiltIn.AddRange(JsonSerializer.Deserialize<List<Solution>>(r.ReadToEnd()) ?? new());
+        }
+        catch (Exception e)
+        {
+            Plugin.Log.Error(e, "[Avisos] No se pudieron cargar las soluciones");
+        }
+    }
+
+    /// <summary>Zona (TerritoryType) del combate de BossMod, según su ContentFinderCondition.</summary>
+    public static uint ZoneOf(string encounter)
+    {
+        if (encounter.Length == 0) return 0;
+        if (zoneOfEncounter.TryGetValue(encounter, out var z)) return z;
+        z = 0;
+        if (Extras.Modules.TryGetValue(Database.EncounterFromNamespace(encounter), out var m) && m.Cfc != 0)
+        {
+            var cfc = Plugin.DataManager.GetExcelSheet<ContentFinderCondition>().GetRowOrDefault(m.Cfc);
+            if (cfc != null) z = cfc.Value.TerritoryType.RowId;
+        }
+        zoneOfEncounter[encounter] = z;
+        return z;
+    }
+
+    /// <summary>Nombre legible del combate («Crystal Tower · Angra Mainyu»...).</summary>
+    public static string EncounterLabel(string encounter) =>
+        encounter.Length == 0 ? "" : EncounterInfo.Pretty(Database.EncounterFromNamespace(encounter));
+
+    public static string StatusName(uint id) =>
+        id == 0 ? "" : Plugin.DataManager.GetExcelSheet<Status>().GetRowOrDefault(id)?.Name.ExtractText() ?? $"#{id}";
+
+    public static string ActionName(uint id) =>
+        id == 0 ? "" : Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(id)?.Name.ExtractText() ?? $"#{id}";
+
+    /// <summary>¿Vale esta solución aquí y ahora?</summary>
+    public static bool Applies(Solution s, uint zone, IReadOnlyDictionary<uint, int> myStatuses, HashSet<uint> castsNow)
+    {
+        if (s.Text.Length == 0 || (s.Status == 0 && s.Cast == 0)) return false;
+        var where = s.Zone != 0 ? s.Zone : ZoneOf(s.Encounter);
+        if (s.Encounter.Length > 0 || s.Zone != 0)
+            if (where == 0 || where != zone) return false;
+        if (s.Status != 0)
+        {
+            if (!myStatuses.TryGetValue(s.Status, out var stacks)) return false;
+            if (s.MinStacks > 0 && stacks < s.MinStacks) return false;
+        }
+        if (s.Cast != 0 && !castsNow.Contains(s.Cast)) return false;
+        return true;
+    }
+}

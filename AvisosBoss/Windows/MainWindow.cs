@@ -83,6 +83,7 @@ public sealed class MainWindow : Window
         Tab("Tipos y colores", DrawTypes);
         Tab("Sonido y mensajes", DrawSound);
         Tab("Personalizar avisos", DrawBrowser);
+        Tab("Ayuda para resolver", DrawSolutions);
         Tab("Combates", DrawEncounters);
         Tab("Perfiles", DrawProfiles);
         Tab("Exportar / importar", DrawBackup);
@@ -483,6 +484,194 @@ public sealed class MainWindow : Window
         if (ImGui.Button("Probar aviso##sonido")) plugin.Watcher.Test(0);
 
         Save(changed);
+    }
+
+    // ================= Ayuda para resolver =================
+
+    private Solution? editing;
+    private Solution? editingOriginal;
+    private bool editingIsNew;
+    private string solutionFilter = "";
+
+    private void DrawSolutions()
+    {
+        var cfg = plugin.Configuration;
+        var changed = false;
+        ImGui.TextWrapped("Te dice qué hacer en algunas mecánicas según el debuff que llevas: «Ponte en el lado ROJO», «Ve a la zona ALTA»... Sale en el marco de avisos, en su propio color (se cambia en «Tipos y colores»).");
+        changed |= Check("Ayuda para resolver activada", cfg.SolutionsEnabled, v => cfg.SolutionsEnabled = v);
+
+        using (ImRaii.Disabled(!cfg.SolutionsEnabled))
+        {
+            Header("Mis soluciones");
+            ImGui.TextWrapped("Crea las tuyas: elige un debuff (y, si quieres, la habilidad que tiene que estar casteando el boss) y el texto que quieres ver.");
+            if (ImGui.Button("+ Nueva solución"))
+            {
+                editing = new Solution { Id = Guid.NewGuid().ToString("N")[..8], Source = "Mío", Zone = Plugin.ClientState.TerritoryType };
+                editingIsNew = true;
+            }
+            Solution? remove = null;
+            foreach (var s in cfg.MySolutions)
+            {
+                using var id = ImRaii.PushId(s.Id);
+                var on = s.Enabled;
+                if (ImGui.Checkbox("##on", ref on)) { s.Enabled = on; changed = true; }
+                ImGui.SameLine();
+                ImGui.TextColored(cfg.Category("solution").Color, s.Text);
+                ImGui.SameLine();
+                ImGui.TextDisabled(Describe(s));
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Editar"))
+                {
+                    editingOriginal = s;
+                    editing = new Solution { Id = s.Id, Encounter = s.Encounter, Zone = s.Zone, Status = s.Status, MinStacks = s.MinStacks, Cast = s.Cast, Text = s.Text, Source = s.Source, Enabled = s.Enabled };
+                    editingIsNew = false;
+                }
+                ImGui.SameLine();
+                if (ImGui.SmallButton("Borrar") && ImGui.GetIO().KeyCtrl) remove = s;
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Mantén Ctrl pulsado al hacer clic.");
+            }
+            if (cfg.MySolutions.Count == 0) ImGui.TextDisabled("Todavía no has creado ninguna.");
+            if (remove != null) { cfg.MySolutions.Remove(remove); changed = true; }
+
+            if (editing != null) changed |= DrawSolutionEditor(cfg);
+
+            Header($"Soluciones incluidas ({Solutions.BuiltIn.Count})");
+            ImGui.TextWrapped("Sacadas de BossMod y traducidas, más alguna hecha a mano (como la de Angra Mainyu). Desmarca las que no quieras.");
+            ImGui.SetNextItemWidth(260);
+            ImGui.InputTextWithHint("##solfilter", "Buscar combate o texto", ref solutionFilter, 60);
+            foreach (var s in Solutions.BuiltIn)
+            {
+                var label = Solutions.EncounterLabel(s.Encounter);
+                if (solutionFilter.Length > 0 && !label.Contains(solutionFilter, StringComparison.OrdinalIgnoreCase) && !s.Text.Contains(solutionFilter, StringComparison.OrdinalIgnoreCase)) continue;
+                using var id = ImRaii.PushId(s.Id);
+                var on = !cfg.DisabledSolutions.Contains(s.Id);
+                if (ImGui.Checkbox("##on", ref on))
+                {
+                    if (on) cfg.DisabledSolutions.Remove(s.Id);
+                    else cfg.DisabledSolutions.Add(s.Id);
+                    changed = true;
+                }
+                ImGui.SameLine();
+                ImGui.TextColored(cfg.Category("solution").Color, s.Text);
+                ImGui.SameLine();
+                ImGui.TextDisabled($"{label} · {Describe(s)}");
+            }
+            ImGui.TextDisabled("Las soluciones de BossMod son las sencillas que dependen de un debuff tuyo. Para posiciones más complicadas, el radar de BossMod.");
+        }
+        if (changed) cfg.Save();
+    }
+
+    private static string Describe(Solution s)
+    {
+        var parts = new List<string>();
+        if (s.Status != 0) parts.Add($"si tienes «{Solutions.StatusName(s.Status)}»{(s.MinStacks > 0 ? $" ×{s.MinStacks}" : "")}");
+        if (s.Cast != 0) parts.Add($"mientras castea «{Solutions.ActionName(s.Cast)}»");
+        if (s.Zone != 0)
+        {
+            var terr = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.TerritoryType>().GetRowOrDefault(s.Zone);
+            parts.Add($"en {terr?.PlaceName.ValueNullable?.Name.ExtractText() ?? s.Zone.ToString()}");
+        }
+        return string.Join(", ", parts);
+    }
+
+    private bool DrawSolutionEditor(Configuration cfg)
+    {
+        var s = editing!;
+        var changed = false;
+        using var child = ImRaii.Child("##soleditor", new Vector2(-1, 330 * ImGuiHelpers.GlobalScale), true);
+        ImGui.TextColored(new Vector4(1f, 0.85f, 0.4f, 1f), editingIsNew ? "Nueva solución" : "Editar solución");
+
+        var text = s.Text;
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.InputTextWithHint("##soltext", "Texto que quieres ver (p. ej. «Ponte en el lado ROJO»)", ref text, 120)) s.Text = text;
+
+        // Debuff: los que llevas ahora, o su número
+        ImGui.TextUnformatted($"Debuff: {(s.Status == 0 ? "(ninguno)" : $"{Solutions.StatusName(s.Status)} ({s.Status})")}");
+        ImGui.SameLine();
+        if (s.Status != 0 && ImGui.SmallButton("Quitar##st")) s.Status = 0;
+        var mine = new List<uint>();
+        var player = Plugin.ObjectTable.LocalPlayer;
+        if (player != null)
+            foreach (var status in player.StatusList)
+                if (status.StatusId != 0 && !mine.Contains(status.StatusId)) mine.Add(status.StatusId);
+        if (mine.Count > 0)
+        {
+            ImGui.TextDisabled("Lo que llevas ahora (pulsa para elegirlo):");
+            foreach (var sid in mine)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"{Solutions.StatusName(sid)}##st{sid}")) s.Status = sid;
+            }
+        }
+        else ImGui.TextDisabled("Cuando lleves el debuff, ábrelo aquí y podrás elegirlo con un clic.");
+        var st = (int)s.Status;
+        ImGui.SetNextItemWidth(120);
+        if (ImGui.InputInt("Número del estado", ref st)) s.Status = (uint)Math.Max(0, st);
+        var stacks = s.MinStacks;
+        ImGui.SetNextItemWidth(120);
+        if (ImGui.InputInt("Acumulaciones mínimas (0 = da igual)", ref stacks)) s.MinStacks = Math.Max(0, stacks);
+
+        // Casteo: opcional, de los recientes
+        ImGui.Spacing();
+        ImGui.TextUnformatted($"Solo mientras el boss castea: {(s.Cast == 0 ? "(no hace falta)" : $"{Solutions.ActionName(s.Cast)} ({s.Cast})")}");
+        ImGui.SameLine();
+        if (s.Cast != 0 && ImGui.SmallButton("Quitar##cast")) s.Cast = 0;
+        var recent = plugin.Watcher.Recent;
+        if (recent.Count > 0)
+        {
+            var label = "Elegir de los casteos recientes...";
+            ImGui.SetNextItemWidth(320);
+            using var combo = ImRaii.Combo("##recentcasts", label);
+            if (combo)
+            {
+                var seen = new HashSet<uint>();
+                for (var i = recent.Count - 1; i >= 0 && seen.Count < 30; --i)
+                {
+                    var c = recent[i];
+                    if (!seen.Add(c.ActionId)) continue;
+                    if (ImGui.Selectable($"{c.ActionName} ({c.ActionId}) · {c.Caster}")) s.Cast = c.ActionId;
+                }
+            }
+        }
+        var ca = (int)s.Cast;
+        ImGui.SetNextItemWidth(120);
+        if (ImGui.InputInt("Número de la habilidad", ref ca)) s.Cast = (uint)Math.Max(0, ca);
+
+        // Dónde
+        ImGui.Spacing();
+        var here = Plugin.ClientState.TerritoryType;
+        var onlyHere = s.Zone != 0;
+        if (ImGui.Checkbox("Solo en esta zona", ref onlyHere)) s.Zone = onlyHere ? (s.Zone != 0 ? s.Zone : here) : 0;
+        if (s.Zone != 0 && s.Zone != here)
+        {
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Cambiar a la zona actual")) s.Zone = here;
+        }
+        ImGui.TextDisabled(s.Zone == 0 ? "Valdrá en cualquier sitio en el que lleves ese debuff." : Describe(new Solution { Zone = s.Zone }));
+
+        ImGui.Spacing();
+        var valid = s.Text.Trim().Length > 0 && (s.Status != 0 || s.Cast != 0);
+        using (ImRaii.Disabled(!valid))
+        {
+            if (ImGui.Button("Guardar"))
+            {
+                s.Text = s.Text.Trim();
+                if (editingIsNew) cfg.MySolutions.Add(s);
+                else
+                {
+                    var i = editingOriginal != null ? cfg.MySolutions.IndexOf(editingOriginal) : -1;
+                    if (i >= 0) cfg.MySolutions[i] = s;
+                    else cfg.MySolutions.Add(s);
+                }
+                editing = null;
+                editingOriginal = null;
+                changed = true;
+            }
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Cancelar")) editing = null;
+        if (!valid) ImGui.TextDisabled("Pon un texto y al menos un debuff o una habilidad.");
+        return changed;
     }
 
     private int? usableCactbot;

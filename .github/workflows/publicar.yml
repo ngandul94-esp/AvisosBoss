@@ -76,6 +76,7 @@ jobs:
           python -I tools/build_variants.py "$env:RUNNER_TEMP\bmr\BossMod\Modules" AvisosBoss/Data/variants.json
           python -I tools/build_timelines.py AvisosBoss/Data/timelines.json "$env:RUNNER_TEMP\bm" "$env:RUNNER_TEMP\bmr"
           python -I tools/build_extras.py AvisosBoss/Data/extras.json "$env:RUNNER_TEMP\bmr" "$env:RUNNER_TEMP\bm"
+          python -I tools/build_solutions.py "$env:RUNNER_TEMP\bmr" AvisosBoss/Data/solutions.json
 
       - name: Actualizar líneas de tiempo desde cactbot
         if: ${{ env.PLUGIN == 'AvisosBoss' && env.UPDATE_DATA == 'true' }}

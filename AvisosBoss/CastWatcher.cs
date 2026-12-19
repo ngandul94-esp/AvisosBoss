@@ -221,6 +221,7 @@ public sealed class CastWatcher : IDisposable
             Debuffs.Clear();
             if (cfg.Category("tether").Enabled) CheckTethers();
             if (cfg.Category("debuff").Enabled) CheckDebuffs();
+            if (cfg.SolutionsEnabled && cfg.Category("solution").Enabled) CheckSolutions();
             Active.RemoveAll(a => a.Key != null && !a.SeenThisFrame);
         }
         catch (Exception e)
@@ -627,6 +628,50 @@ public sealed class CastWatcher : IDisposable
     }
 
     /// <summary>Crea o actualiza un aviso que dura mientras exista algo (un tether, un debuff).</summary>
+    // ================= Ayuda para resolver =================
+
+    private readonly Dictionary<uint, int> myStatuses = new();
+    private readonly HashSet<uint> castsNow = new();
+    private readonly HashSet<string> solutionsShown = new();
+
+    /// <summary>Estados que llevas ahora (id → acumulaciones), para el editor de soluciones.</summary>
+    public IReadOnlyDictionary<uint, int> MyStatusesNow => myStatuses;
+
+    private void CheckSolutions()
+    {
+        var cfg = plugin.Configuration;
+        var me = Plugin.ObjectTable.LocalPlayer;
+        if (me == null) return;
+        myStatuses.Clear();
+        foreach (var st in me.StatusList)
+            if (st.StatusId != 0) myStatuses[st.StatusId] = (int)st.Param;
+        castsNow.Clear();
+        foreach (var c in castingInfo.Values) castsNow.Add(c.Aid);
+
+        var zone = Plugin.ClientState.TerritoryType;
+        var style = cfg.Category("solution");
+        var shownNow = new HashSet<string>();
+        void Show(Solution s)
+        {
+            var key = $"sol:{s.Id}";
+            if (!shownNow.Add(key)) return;
+            var duration = 0f;
+            if (s.Status != 0)
+                foreach (var st in me.StatusList)
+                    if (st.StatusId == s.Status) duration = st.RemainingTime;
+            var first = !solutionsShown.Contains(key);
+            UpsertPersistent(key, new Resolved(s.Text, null, null, "solution", style.Color, 1.15f, CurrentEncounter),
+                "Ayuda", duration, null, false);
+            if (first) Diagnostics.Add($"AYUDA: {s.Text} ({s.Source}, estado {s.Status}, casteo {s.Cast})");
+        }
+        foreach (var s in Solutions.BuiltIn)
+            if (!cfg.DisabledSolutions.Contains(s.Id) && Solutions.Applies(s, zone, myStatuses, castsNow)) Show(s);
+        foreach (var s in cfg.MySolutions)
+            if (s.Enabled && Solutions.Applies(s, zone, myStatuses, castsNow)) Show(s);
+        solutionsShown.Clear();
+        solutionsShown.UnionWith(shownNow);
+    }
+
     private void UpsertPersistent(string key, Resolved info, string actionName, float remaining, string? target, bool isMe)
     {
         var now = DateTime.Now;
