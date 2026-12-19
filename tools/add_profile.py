@@ -36,6 +36,7 @@ def main():
         "Author": data.get("Author", ""),
         "Updated": datetime.date.today().strftime("%d/%m/%Y"),
         "Callouts": len(data.get("Callouts", [])),
+        "Solutions": len(data.get("Solutions", [])),
     })
     index.sort(key=lambda e: e["Name"].lower())
     idx_path.write_text(json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8")

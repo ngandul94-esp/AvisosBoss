@@ -503,7 +503,7 @@ public sealed class MainWindow : Window
         using (ImRaii.Disabled(!cfg.SolutionsEnabled))
         {
             Header("Mis soluciones");
-            ImGui.TextWrapped("Crea las tuyas: elige un debuff (y, si quieres, la habilidad que tiene que estar casteando el boss) y el texto que quieres ver.");
+            ImGui.TextWrapped("Crea las tuyas: elige cuándo (un debuff tuyo, la habilidad que castea el boss, un marcador sobre tu cabeza o un tether contigo; se pueden combinar) y el texto que quieres ver.");
             if (ImGui.Button("+ Nueva solución"))
             {
                 editing = new Solution { Id = Guid.NewGuid().ToString("N")[..8], Source = "Mío", Zone = Plugin.ClientState.TerritoryType };
@@ -523,7 +523,7 @@ public sealed class MainWindow : Window
                 if (ImGui.SmallButton("Editar"))
                 {
                     editingOriginal = s;
-                    editing = new Solution { Id = s.Id, Encounter = s.Encounter, Zone = s.Zone, Status = s.Status, MinStacks = s.MinStacks, Cast = s.Cast, Text = s.Text, Source = s.Source, Enabled = s.Enabled };
+                    editing = new Solution { Id = s.Id, Encounter = s.Encounter, Zone = s.Zone, Status = s.Status, MinStacks = s.MinStacks, Cast = s.Cast, Marker = s.Marker, Tether = s.Tether, Text = s.Text, Source = s.Source, Enabled = s.Enabled };
                     editingIsNew = false;
                 }
                 ImGui.SameLine();
@@ -556,6 +556,23 @@ public sealed class MainWindow : Window
                 ImGui.SameLine();
                 ImGui.TextDisabled($"{label} · {Describe(s)}");
             }
+            ImGui.Spacing();
+            ImGui.TextUnformatted("Contadores de gente dentro del círculo:");
+            foreach (var r in Solutions.CountRules)
+            {
+                using var id = ImRaii.PushId(r.Id);
+                var on = !cfg.DisabledSolutions.Contains(r.Id);
+                if (ImGui.Checkbox("##on", ref on))
+                {
+                    if (on) cfg.DisabledSolutions.Remove(r.Id);
+                    else cfg.DisabledSolutions.Add(r.Id);
+                    changed = true;
+                }
+                ImGui.SameLine();
+                ImGui.TextColored(cfg.Category("solution").Color, $"{r.Name}: «dentro N · bien / ¡que salga o entre uno!»");
+                ImGui.SameLine();
+                ImGui.TextDisabled($"{Solutions.EncounterLabel(r.Encounter)} · seguro si el número no es múltiplo de {r.Multiple}");
+            }
             ImGui.TextDisabled("Las soluciones de BossMod son las sencillas que dependen de un debuff tuyo. Para posiciones más complicadas, el radar de BossMod.");
         }
         if (changed) cfg.Save();
@@ -566,6 +583,8 @@ public sealed class MainWindow : Window
         var parts = new List<string>();
         if (s.Status != 0) parts.Add($"si tienes «{Solutions.StatusName(s.Status)}»{(s.MinStacks > 0 ? $" ×{s.MinStacks}" : "")}");
         if (s.Cast != 0) parts.Add($"mientras castea «{Solutions.ActionName(s.Cast)}»");
+        if (s.Marker != 0) parts.Add($"si te ponen el marcador {s.Marker}{MarkerName(s.Marker)}");
+        if (s.Tether != 0) parts.Add($"si tienes el tether {s.Tether}{TetherName(s.Tether)}");
         if (s.Zone != 0)
         {
             var terr = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.TerritoryType>().GetRowOrDefault(s.Zone);
@@ -574,11 +593,23 @@ public sealed class MainWindow : Window
         return string.Join(", ", parts);
     }
 
+    private string MarkerName(uint id)
+    {
+        var t = Extras.IconText(id, plugin.Watcher.CurrentEncounter);
+        return t != null ? $" ({t})" : "";
+    }
+
+    private string TetherName(uint id)
+    {
+        var t = Extras.TetherText(id, plugin.Watcher.CurrentEncounter);
+        return t != null ? $" ({t})" : "";
+    }
+
     private bool DrawSolutionEditor(Configuration cfg)
     {
         var s = editing!;
         var changed = false;
-        using var child = ImRaii.Child("##soleditor", new Vector2(-1, 330 * ImGuiHelpers.GlobalScale), true);
+        using var child = ImRaii.Child("##soleditor", new Vector2(-1, 470 * ImGuiHelpers.GlobalScale), true);
         ImGui.TextColored(new Vector4(1f, 0.85f, 0.4f, 1f), editingIsNew ? "Nueva solución" : "Editar solución");
 
         var text = s.Text;
@@ -637,6 +668,46 @@ public sealed class MainWindow : Window
         ImGui.SetNextItemWidth(120);
         if (ImGui.InputInt("Número de la habilidad", ref ca)) s.Cast = (uint)Math.Max(0, ca);
 
+        // Marcador sobre tu cabeza
+        ImGui.Spacing();
+        ImGui.TextUnformatted($"Si te ponen el marcador: {(s.Marker == 0 ? "(no hace falta)" : $"{s.Marker}{MarkerName(s.Marker)}")}");
+        ImGui.SameLine();
+        if (s.Marker != 0 && ImGui.SmallButton("Quitar##mk")) s.Marker = 0;
+        var recentMarkers = plugin.Watcher.RecentMyMarkers;
+        if (recentMarkers.Count > 0)
+        {
+            ImGui.TextDisabled("Últimos marcadores que te han puesto:");
+            foreach (var m in recentMarkers)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"{m}{MarkerName(m)}##mk{m}")) s.Marker = m;
+            }
+        }
+        var mk = (int)s.Marker;
+        ImGui.SetNextItemWidth(120);
+        if (ImGui.InputInt("Número del marcador", ref mk)) s.Marker = (uint)Math.Max(0, mk);
+
+        // Tether contigo
+        ImGui.Spacing();
+        ImGui.TextUnformatted($"Si tienes el tether: {(s.Tether == 0 ? "(no hace falta)" : $"{s.Tether}{TetherName(s.Tether)}")}");
+        ImGui.SameLine();
+        if (s.Tether != 0 && ImGui.SmallButton("Quitar##tt")) s.Tether = 0;
+        var tethersNow = new List<TetherNow>();
+        Events.ReadTethers(tethersNow);
+        var mineT = tethersNow.FindAll(t => Events.IsMe(t.SourceId) || Events.IsMe(t.TargetId));
+        if (mineT.Count > 0)
+        {
+            ImGui.TextDisabled("Tethers que tienes ahora:");
+            foreach (var t in mineT)
+            {
+                ImGui.SameLine();
+                if (ImGui.SmallButton($"{t.TetherId}{TetherName(t.TetherId)}##tt{t.TetherId}")) s.Tether = t.TetherId;
+            }
+        }
+        var tt = (int)s.Tether;
+        ImGui.SetNextItemWidth(120);
+        if (ImGui.InputInt("Número del tether", ref tt)) s.Tether = (uint)Math.Max(0, tt);
+
         // Dónde
         ImGui.Spacing();
         var here = Plugin.ClientState.TerritoryType;
@@ -650,7 +721,7 @@ public sealed class MainWindow : Window
         ImGui.TextDisabled(s.Zone == 0 ? "Valdrá en cualquier sitio en el que lleves ese debuff." : Describe(new Solution { Zone = s.Zone }));
 
         ImGui.Spacing();
-        var valid = s.Text.Trim().Length > 0 && (s.Status != 0 || s.Cast != 0);
+        var valid = s.Text.Trim().Length > 0 && Solutions.HasCondition(s);
         using (ImRaii.Disabled(!valid))
         {
             if (ImGui.Button("Guardar"))
@@ -670,7 +741,7 @@ public sealed class MainWindow : Window
         }
         ImGui.SameLine();
         if (ImGui.Button("Cancelar")) editing = null;
-        if (!valid) ImGui.TextDisabled("Pon un texto y al menos un debuff o una habilidad.");
+        if (!valid) ImGui.TextDisabled("Pon un texto y al menos una condición: debuff, habilidad, marcador o tether.");
         return changed;
     }
 
@@ -1150,6 +1221,7 @@ public sealed class MainWindow : Window
     private bool sharedBusy;
     private bool sharedIncludeCallouts = true;
     private bool sharedApplyNow = true;
+    private bool sharedIncludeSolutions = true;
     private string? sharedMessage;
     private bool sharedOk;
     private int shareIndex;
@@ -1173,7 +1245,7 @@ public sealed class MainWindow : Window
                 using var id = ImRaii.PushId(e.Id);
                 ImGui.TextColored(new Vector4(0.6f, 0.85f, 1f, 1f), e.Name);
                 ImGui.SameLine();
-                ImGui.TextDisabled($"{(e.Author.Length > 0 ? "de " + e.Author + " · " : "")}{(e.Callouts > 0 ? $"{e.Callouts} avisos editados · " : "")}{e.Updated}");
+                ImGui.TextDisabled($"{(e.Author.Length > 0 ? "de " + e.Author + " · " : "")}{(e.Callouts > 0 ? $"{e.Callouts} avisos editados · " : "")}{(e.Solutions > 0 ? $"{e.Solutions} soluciones · " : "")}{e.Updated}");
                 ImGui.SameLine();
                 using (ImRaii.Disabled(sharedBusy))
                 {
@@ -1215,12 +1287,17 @@ public sealed class MainWindow : Window
                     ImGui.Checkbox($"Incluir sus avisos personalizados ({sharedLoaded.Callouts.Count})", ref sharedIncludeCallouts);
                     if (sharedIncludeCallouts && sharedLoaded.Callouts.Count > 0)
                         ImGui.TextDisabled("En esas habilidades sustituyen a los tuyos; el resto de tus avisos se queda igual.");
+                    if (sharedLoaded.Solutions.Count > 0)
+                    {
+                        ImGui.Checkbox($"Incluir sus soluciones de «Ayuda para resolver» ({sharedLoaded.Solutions.Count})", ref sharedIncludeSolutions);
+                        if (sharedIncludeSolutions) ImGui.TextDisabled("Se añaden a «Mis soluciones» (las tuyas se quedan).");
+                    }
                     ImGui.Checkbox("Usarlo ya", ref sharedApplyNow);
                     using (ImRaii.Disabled(sharedImportName.Trim().Length == 0))
                     {
                         if (ImGui.Button("Importar"))
                         {
-                            sharedMessage = SharedProfiles.Import(plugin, sharedLoaded, sharedImportName.Trim(), sharedIncludeCallouts, sharedApplyNow);
+                            sharedMessage = SharedProfiles.Import(plugin, sharedLoaded, sharedImportName.Trim(), sharedIncludeCallouts, sharedApplyNow, sharedIncludeSolutions);
                             sharedOk = true;
                             sharedSelected = null;
                             sharedLoaded = null;
@@ -1258,7 +1335,7 @@ public sealed class MainWindow : Window
             sharedOk = true;
             sharedMessage = "Código copiado. Envíaselo al dueño del repositorio para que lo añada a la lista de perfiles compartidos.";
         }
-        ImGui.TextDisabled($"Lleva los ajustes del perfil y tus {plugin.Overrides.Count} avisos personalizados. No lleva tus notas, muertes ni líneas aprendidas.");
+        ImGui.TextDisabled($"Lleva los ajustes del perfil, tus {plugin.Overrides.Count} avisos personalizados y tus {plugin.Configuration.MySolutions.Count} soluciones. No lleva tus notas, muertes ni líneas aprendidas.");
     }
 
     // ================= Registro =================

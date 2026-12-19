@@ -18,14 +18,29 @@ public sealed class Solution
     public uint Status { get; set; }                // estado sobre ti (0 = no hace falta)
     public int MinStacks { get; set; }
     public uint Cast { get; set; }                  // habilidad que tiene que estar casteándose (0 = no hace falta)
+    public uint Marker { get; set; }                // marcador sobre tu cabeza (0 = no hace falta)
+    public uint Tether { get; set; }                // tether (unión) contigo (0 = no hace falta)
     public string Text { get; set; } = "";
     public string Source { get; set; } = "";        // BossMod, Manual o Mío
     public bool Enabled { get; set; } = true;       // solo en las tuyas
 }
 
+/// <summary>
+/// Círculo que cae sobre un jugador marcado y que solo es seguro si dentro hay un número de jugadores que NO sea
+/// múltiplo de <see cref="Multiple"/> (Angra Mainyu: Level 100 Flare necesita impares; Level 150 Death, no múltiplo de 3).
+/// </summary>
+public sealed record CountRule(string Id, string Encounter, uint Marker, float Radius, int Multiple, float Seconds, string Name);
+
 public static class Solutions
 {
     public static readonly List<Solution> BuiltIn = new();
+
+    /// <summary>Contadores de gente dentro del círculo (portados de BossMod).</summary>
+    public static readonly List<CountRule> CountRules = new()
+    {
+        new("count:AngraMainyu:flare", "RealmReborn.Alliance.A31AngraMainyu", 44, 12f, 2, 5f, "Level 100 Flare"),
+        new("count:AngraMainyu:death", "RealmReborn.Alliance.A31AngraMainyu", 45, 12f, 3, 5f, "Level 150 Death"),
+    };
     private static readonly Dictionary<string, uint> zoneOfEncounter = new();
 
     static Solutions()
@@ -68,10 +83,12 @@ public static class Solutions
     public static string ActionName(uint id) =>
         id == 0 ? "" : Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>().GetRowOrDefault(id)?.Name.ExtractText() ?? $"#{id}";
 
+    public static bool HasCondition(Solution s) => s.Status != 0 || s.Cast != 0 || s.Marker != 0 || s.Tether != 0;
+
     /// <summary>¿Vale esta solución aquí y ahora?</summary>
-    public static bool Applies(Solution s, uint zone, IReadOnlyDictionary<uint, int> myStatuses, HashSet<uint> castsNow)
+    public static bool Applies(Solution s, uint zone, IReadOnlyDictionary<uint, int> myStatuses, HashSet<uint> castsNow, HashSet<uint> myMarkers, HashSet<uint> myTethers)
     {
-        if (s.Text.Length == 0 || (s.Status == 0 && s.Cast == 0)) return false;
+        if (s.Text.Length == 0 || !HasCondition(s)) return false;
         var where = s.Zone != 0 ? s.Zone : ZoneOf(s.Encounter);
         if (s.Encounter.Length > 0 || s.Zone != 0)
             if (where == 0 || where != zone) return false;
@@ -81,6 +98,8 @@ public static class Solutions
             if (s.MinStacks > 0 && stacks < s.MinStacks) return false;
         }
         if (s.Cast != 0 && !castsNow.Contains(s.Cast)) return false;
+        if (s.Marker != 0 && !myMarkers.Contains(s.Marker)) return false;
+        if (s.Tether != 0 && !myTethers.Contains(s.Tether)) return false;
         return true;
     }
 }

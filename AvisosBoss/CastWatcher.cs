@@ -547,6 +547,22 @@ public sealed class CastWatcher : IDisposable
     private void OnMarker(uint actorId, uint markerId)
     {
         var cfg = plugin.Configuration;
+        // Para la ayuda para resolver: marcadores sobre ti y contadores de gente dentro del círculo
+        if (Events.IsMe(actorId))
+        {
+            myMarkerTimes[markerId] = DateTime.Now;
+            RecentMyMarkers.Remove(markerId);
+            RecentMyMarkers.Insert(0, markerId);
+            if (RecentMyMarkers.Count > 10) RecentMyMarkers.RemoveAt(RecentMyMarkers.Count - 1);
+        }
+        if (cfg.SolutionsEnabled)
+        {
+            var zone = Plugin.ClientState.TerritoryType;
+            foreach (var r in Solutions.CountRules)
+                if (r.Marker == markerId && !cfg.DisabledSolutions.Contains(r.Id) && Solutions.ZoneOf(r.Encounter) == zone)
+                    activeCounts.Add((r, actorId, DateTime.Now.AddSeconds(r.Seconds)));
+        }
+
         if (!cfg.Category("marker").Enabled) return;
         if (cfg.OnlyInDuty && !InDuty) return;
         if (CurrentEncounter != null && cfg.DisabledEncounters.Contains(CurrentEncounter)) return;
@@ -632,6 +648,14 @@ public sealed class CastWatcher : IDisposable
 
     private readonly Dictionary<uint, int> myStatuses = new();
     private readonly HashSet<uint> castsNow = new();
+    private readonly Dictionary<uint, DateTime> myMarkerTimes = new();
+    private readonly HashSet<uint> myMarkersNow = new();
+    private readonly HashSet<uint> myTethersNow = new();
+    private readonly List<TetherNow> solutionTethers = new();
+    private readonly List<(CountRule Rule, uint Target, DateTime Until)> activeCounts = new();
+
+    /// <summary>Últimos marcadores que te han puesto (para el editor de soluciones).</summary>
+    public List<uint> RecentMyMarkers { get; } = new();
     private readonly HashSet<string> solutionsShown = new();
 
     /// <summary>Estados que llevas ahora (id → acumulaciones), para el editor de soluciones.</summary>
@@ -647,6 +671,16 @@ public sealed class CastWatcher : IDisposable
             if (st.StatusId != 0) myStatuses[st.StatusId] = (int)st.Param;
         castsNow.Clear();
         foreach (var c in castingInfo.Values) castsNow.Add(c.Aid);
+        var now = DateTime.Now;
+        myMarkersNow.Clear();
+        foreach (var k in new List<uint>(myMarkerTimes.Keys))
+            if ((now - myMarkerTimes[k]).TotalSeconds > 60) myMarkerTimes.Remove(k);
+        foreach (var (m, t) in myMarkerTimes)
+            if ((now - t).TotalSeconds <= Math.Max(3f, cfg.MarkerSeconds)) myMarkersNow.Add(m);
+        myTethersNow.Clear();
+        Events.ReadTethers(solutionTethers);
+        foreach (var t in solutionTethers)
+            if (Events.IsMe(t.SourceId) || Events.IsMe(t.TargetId)) myTethersNow.Add(t.TetherId);
 
         var zone = Plugin.ClientState.TerritoryType;
         var style = cfg.Category("solution");
@@ -662,12 +696,35 @@ public sealed class CastWatcher : IDisposable
             var first = !solutionsShown.Contains(key);
             UpsertPersistent(key, new Resolved(s.Text, null, null, "solution", style.Color, 1.15f, CurrentEncounter),
                 "Ayuda", duration, null, false);
-            if (first) Diagnostics.Add($"AYUDA: {s.Text} ({s.Source}, estado {s.Status}, casteo {s.Cast})");
+            if (first) Diagnostics.Add($"AYUDA: {s.Text} ({s.Source}, estado {s.Status}, casteo {s.Cast}, marcador {s.Marker}, tether {s.Tether})");
         }
         foreach (var s in Solutions.BuiltIn)
-            if (!cfg.DisabledSolutions.Contains(s.Id) && Solutions.Applies(s, zone, myStatuses, castsNow)) Show(s);
+            if (!cfg.DisabledSolutions.Contains(s.Id) && Solutions.Applies(s, zone, myStatuses, castsNow, myMarkersNow, myTethersNow)) Show(s);
         foreach (var s in cfg.MySolutions)
-            if (s.Enabled && Solutions.Applies(s, zone, myStatuses, castsNow)) Show(s);
+            if (s.Enabled && Solutions.Applies(s, zone, myStatuses, castsNow, myMarkersNow, myTethersNow)) Show(s);
+
+        // Contadores: cuántos jugadores hay dentro del círculo del marcado
+        activeCounts.RemoveAll(c => now > c.Until);
+        foreach (var (rule, targetId, until) in activeCounts)
+        {
+            var target = Plugin.ObjectTable.SearchByEntityId(targetId);
+            if (target == null) continue;
+            var count = 0;
+            foreach (var o in Plugin.ObjectTable)
+                if (o is Dalamud.Game.ClientState.Objects.SubKinds.IPlayerCharacter pc && !pc.IsDead
+                    && Vector2.Distance(new Vector2(pc.Position.X, pc.Position.Z), new Vector2(target.Position.X, target.Position.Z)) <= rule.Radius)
+                    count++;
+            var inside = Vector2.Distance(new Vector2(me.Position.X, me.Position.Z), new Vector2(target.Position.X, target.Position.Z)) <= rule.Radius;
+            var safe = count % rule.Multiple != 0;
+            var verdict = safe ? "bien" : rule.Multiple == 2 ? "par: ¡que salga o entre uno!" : "múltiplo de 3: ¡que salga o entre uno!";
+            var text = $"{rule.Name}: dentro {count} · {verdict}{(inside ? "" : " (estás fuera)")}";
+            var key = $"sol:{rule.Id}:{targetId}";
+            if (!shownNow.Add(key)) continue;
+            var color = safe ? style.Color : new Vector4(1f, 0.35f, 0.35f, 1f);
+            UpsertPersistent(key, new Resolved(text, null, null, "solution", color, 1.15f, CurrentEncounter),
+                rule.Name, (float)(until - now).TotalSeconds, null, false);
+            if (!solutionsShown.Contains(key)) Diagnostics.Add($"AYUDA (contador): {text}");
+        }
         solutionsShown.Clear();
         solutionsShown.UnionWith(shownNow);
     }
