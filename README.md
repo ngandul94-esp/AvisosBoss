@@ -5,6 +5,8 @@ Plugin de Dalamud para FFXIV. Cuando un boss empieza a lanzar una habilidad, te 
 - `Frontal (media sala)` · `Donut alrededor del boss` · `Cono (90°)` · `Daño a toda la sala` · `Tankbuster` · `Juntarse` · `Torres`…
 - `► Half Full: DERECHA` · `► Sublime (anchos): FUEGO / AGUA` · `► Phantom Rune: DONUT` · `► Wandering Shot: NORTE`
 
+> También está **Medidor de Daño**: una ventana tipo Details en español con el daño, la curación y las muertes de la party o alianza (necesita IINACT). Ver [MedidorDano/README.md](MedidorDano/README.md). Se instala desde la misma dirección de repositorio.
+
 No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no necesita BossMod (aunque puedes usar los dos a la vez).
 
 - Unas **12.000 habilidades** descritas y **1.240 con elección** (izquierda/derecha, delante/detrás, dentro/fuera, cerca/lejos, puntos cardinales, giro, círculo/donut/cruz, elementos, luz/oscuridad, colores, grande/pequeño, pares/impares) en unos **1.300 combates**.

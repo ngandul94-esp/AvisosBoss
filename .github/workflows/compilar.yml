@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        plugin: [AvisosBoss]
+        plugin: [AvisosBoss, MedidorDano]
     steps:
       - uses: actions/checkout@v4
 

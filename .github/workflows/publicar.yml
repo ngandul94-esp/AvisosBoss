@@ -13,7 +13,7 @@ on:
       plugin:
         description: "Plugin que quieres publicar"
         type: choice
-        options: [AvisosBoss]
+        options: [AvisosBoss, MedidorDano]
         default: AvisosBoss
       version:
         description: "Versión (por ejemplo 1.0.1). Tiene que ser mayor que la anterior de ese plugin."

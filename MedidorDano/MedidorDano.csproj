@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>1.0.0.0</Version>
+    <Author>ngand</Author>
+    <Name>Medidor de Daño</Name>
+    <InternalName>MedidorDano</InternalName>
+    <Punchline>Ventana de daño, curación y muertes de tu party o alianza, en español y dentro del juego. Necesita IINACT.</Punchline>
+    <Description>Muestra dentro del juego, en español, cuánto daño y curación ha hecho cada miembro de la party o la alianza, con barras por jugador, desglose por habilidad, muertes, daño recibido e historial de los últimos combates. Los cálculos los hace IINACT (otro plugin de Dalamud, sin ACT ni navegador), así que los números son los mismos que los de ACT. Solo lo ves tú.</Description>
+    <Tags>dps;medidor;meter;parser;iinact;español;spanish</Tags>
+    <RepoUrl>https://github.com/ngandul94-esp/AvisosBoss</RepoUrl>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+</Project>
