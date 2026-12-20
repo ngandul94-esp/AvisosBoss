@@ -28,5 +28,37 @@
     "IsHide": false,
     "IsTestingExclusive": false,
     "LastUpdate": 1797689057
+  },
+  {
+    "Author": "ngand",
+    "Name": "Medidor de Daño",
+    "InternalName": "MedidorDano",
+    "AssemblyVersion": "1.0.0.0",
+    "Description": "Muestra dentro del juego, en español, cuánto daño y curación ha hecho cada miembro de la party o la alianza, con barras por jugador, desglose por habilidad, muertes, daño recibido e historial de los últimos combates. Los cálculos los hace IINACT (otro plugin de Dalamud, sin ACT ni navegador), así que los números son los mismos que los de ACT. Solo lo ves tú.",
+    "ApplicableVersion": "any",
+    "Tags": [
+      "dps",
+      "medidor",
+      "meter",
+      "parser",
+      "iinact",
+      "español",
+      "spanish"
+    ],
+    "DalamudApiLevel": 15,
+    "LoadRequiredState": 0,
+    "LoadSync": false,
+    "CanUnloadAsync": false,
+    "LoadPriority": 0,
+    "Punchline": "Ventana de daño, curación y muertes de tu party o alianza, en español y dentro del juego. Necesita IINACT.",
+    "AcceptsFeedback": true,
+    "RepoUrl": "https://github.com/ngandul94-esp/AvisosBoss",
+    "IconUrl": "https://raw.githubusercontent.com/ngandul94-esp/AvisosBoss/main/images/medidordano.png",
+    "DownloadLinkInstall": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/MedidorDano-v1.0.0/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/MedidorDano-v1.0.0/latest.zip",
+    "DownloadLinkTesting": "https://github.com/ngandul94-esp/AvisosBoss/releases/download/MedidorDano-v1.0.0/latest.zip",
+    "IsHide": false,
+    "IsTestingExclusive": false,
+    "LastUpdate": 1797760430
   }
 ]
