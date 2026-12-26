@@ -1,0 +1,9 @@
+{
+  // El nombre tiene que ser el mismo que el del Worker en el panel de Cloudflare
+  "name": "coleccionables-ffxiv",
+  "main": "worker.js",
+  "compatibility_date": "2026-09-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Sin id: Cloudflare crea la base de datos en el primer despliegue (o usa la que ya haya con ese nombre)
+  "d1_databases": [{ "binding": "DB", "database_name": "coleccionables" }]
+}

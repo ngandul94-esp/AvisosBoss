@@ -37,7 +37,7 @@ public sealed class ConfigWindow : Window
             ImGui.Spacing();
             ImGui.TextWrapped("O escríbelo aquí:");
             ImGui.SetNextItemWidth(-100);
-            var enter = ImGui.InputTextWithHint("##link", "https://mi-web.pages.dev/#k=...", ref link, 300, ImGuiInputTextFlags.Password | ImGuiInputTextFlags.EnterReturnsTrue);
+            var enter = ImGui.InputTextWithHint("##link", "https://mi-web.workers.dev/#k=...", ref link, 300, ImGuiInputTextFlags.Password | ImGuiInputTextFlags.EnterReturnsTrue);
             ImGui.SameLine();
             if (ImGui.Button("Conectar") || enter) { sync.Connect(link); link = string.Empty; }
             ImGui.EndDisabled();

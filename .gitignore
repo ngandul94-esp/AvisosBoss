@@ -6,3 +6,5 @@ dalamud.zip
 *.user
 .vs/
 .idea/
+.wrangler/
+node_modules/

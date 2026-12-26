@@ -1,6 +1,6 @@
 # Coleccionables a la web
 
-Plugin de Dalamud para FFXIV: cuando consigues una montura, un minion, una partitura, un logro..., lo marca solo en tu web de coleccionables (la tuya, en Cloudflare). Funciona igual en PC y en Steam Deck.
+Plugin de Dalamud para FFXIV: cuando consigues una montura, un minion, una partitura, un logro..., lo marca solo en tu [web de coleccionables](../web-coleccionables/README.md) (la tuya, en Cloudflare). Funciona igual en PC y en Steam Deck.
 
 **Solo lee datos del juego.** No hace nada por ti ni cambia nada, y solo envía a la dirección que tú conectes: qué coleccionables tienes, sin el nombre del personaje.
 

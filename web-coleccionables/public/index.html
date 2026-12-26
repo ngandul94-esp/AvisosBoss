@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Coleccionables de FFXIV</title>
+<meta name="description" content="Lista de coleccionables de Final Fantasy XIV para marcar lo que tienes.">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1013);--ink:light-dark(#24151a,#f6eaec);--soft:light-dark(#6b545b,#c3a9b0);--line:light-dark(#e6d8dc,#45303a);--red:light-dark(#9c1631,#7d1128);--link:light-dark(#9c1631,#ff9db0);--panel:light-dark(#fbf3f4,#26181d);--ok:light-dark(#c9efcf,#174a28);--okb:#2c9c4b;--go:light-dark(#ffedae,#5a4508);--gob:#e0a800}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+button,select,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--red);color:#fff;padding-block:22px 0}
+header h1{font:400 clamp(30px,5vw,46px)/1.05 Marcellus,Georgia,serif;margin:0}
+.top{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:end;justify-content:space-between}
+#total{font-size:18px;margin:0}#total b{font-size:26px}
+#save{margin:4px 0 0;font-size:14px;color:#ffdbe2}
+#types{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));gap:6px;margin-top:18px}
+#types button{position:relative;border:0;background:#5e0b1c;color:#fff;padding:12px 4px 30px;clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 16px),0 100%);height:172px;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px;line-height:1.15}
+#types button>*{position:relative}
+#types i{position:absolute;inset:auto 0 0;background:#237a3c;height:0;transition:height .3s}
+#types svg{width:40px;height:40px;fill:none;stroke:#fff;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round;flex:none}
+#types b{font-size:18px;margin-top:auto}#types small{font-size:13px}
+#types button[aria-pressed=true]{background:#fff;color:#5e0b1c}#types button[aria-pressed=true] svg{stroke:#9c1631}
+#types button[aria-pressed=true] i{background:#a9e2b5}
+#types button:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+@media(max-width:1120px){#types{grid-template-columns:repeat(8,minmax(0,1fr))}#types button{height:140px;font-size:14px}}
+@media(max-width:640px){#types{grid-template-columns:repeat(5,minmax(0,1fr))}#types button{height:120px;font-size:12px;padding-top:8px}#types svg{width:26px;height:26px}#types b{font-size:15px}#types small{font-size:12px}}
+</style>
+<header><div class="w"><div class="top"><div><h1>Coleccionables de FFXIV</h1><p id="save" role="status">Cargando la colección…</p></div><p id="total"></p></div>
+<div id="types" role="group" aria-label="Tipo de coleccionable"></div></div></header>
+<style>
+#f{background:var(--panel);border-bottom:1px solid var(--line);padding-block:16px}
+.g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--soft)}
+label select,label input[type=search]{display:block;width:100%;height:44px;margin-top:3px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:16px;padding:0 10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.chip{height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.chip[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);font-size:16px}.chk input{width:22px;height:22px;accent-color:#9c1631}
+.lk{border:0;background:none;color:var(--link);text-decoration:underline;min-height:44px;padding:0 6px}
+@media(max-width:860px){.g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.g{gap:10px}.chip{padding:0 11px}}
+</style>
+<section id="f" aria-label="Filtros"><div class="w"><div class="g">
+<label>Buscar<input type="search" id="q" placeholder="Nombre, jefe, vendedor…"></label>
+<label>Agrupar por<select id="grp"><option value="g">Moneda</option><option value="t">Tipo</option><option value="x">Expansión</option><option value="c">Tipo de contenido</option><option value="u">Categoría o serie</option><option value="j">Profesión</option><option value="">Sin agrupar</option></select></label>
+<label>Ordenar por<select id="ord"><option value="p">Parche, antiguo primero</option><option value="P">Parche, reciente primero</option><option value="k">Orden del juego</option><option value="n">Nombre</option><option value="a">Precio, barato primero</option><option value="A">Precio, caro primero</option></select></label>
+<label>Tipo de contenido<select id="cont"></select></label>
+<label>Familia de moneda<select id="cur"></select></label>
+<label>Moneda exacta<select id="cur2"></select></label>
+<label id="ljob">Profesión<select id="job"></select></label>
+<label id="lcat">Categoría o serie<select id="cat"></select></label>
+<label>Estado<select id="st"><option value="">Todos</option><option value="n">Me faltan</option><option value="0">Sin tocar</option><option value="1">Buscando</option><option value="2">Conseguidos</option></select></label>
+<label>Disponibilidad<select id="av"><option value="">Todos</option><option value="1">Se pueden conseguir ahora</option><option value="0">Solo eventos o promociones</option></select></label>
+</div><div class="row" id="exp" role="group" aria-label="Expansión"></div></div></section>
+<style>
+#bar{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:2}
+#bar .w{display:flex;flex-wrap:wrap;gap:0 14px;align-items:center;min-height:52px}#count{margin:0 auto 0 0;font-weight:600}
+h2{font:400 26px/1.1 Marcellus,Georgia,serif;margin:30px 0 8px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}h2 small{font:400 15px "Source Sans 3",sans-serif;color:var(--soft)}
+ul{list-style:none;margin:0;padding:0}
+.it{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr) auto;gap:4px 18px;padding:9px 12px;border-bottom:1px solid var(--line);align-items:center}
+.it[data-s="1"]{background:var(--go)}.it[data-s="2"]{background:var(--ok)}
+.it h3{font-size:17px;line-height:1.2;margin:0;overflow-wrap:anywhere}.it h3 a{color:inherit;text-decoration-color:var(--line);text-underline-offset:3px}
+.nu{display:inline-block;margin-right:10px;font-weight:400;color:var(--soft);font-variant-numeric:tabular-nums}.it[data-s="2"] .nu,.it[data-s="1"] .nu{color:var(--ink)}
+.it p{margin:0;font-size:14px;color:var(--soft)}.it[data-s="1"] p,.it[data-s="2"] p,.it[data-s="1"] .so em,.it[data-s="2"] .so em{color:var(--ink)}
+.so{font-size:15px;line-height:1.35}.so li+li{margin-top:3px}.so em{font-style:normal;color:var(--soft)}
+.so summary{color:var(--link);cursor:pointer;padding-block:4px}
+.bt{display:flex;gap:6px}.bt button{height:44px;padding:0 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);font-size:15px}
+.bt button[data-v="1"][aria-pressed=true]{background:var(--gob);border-color:var(--gob);color:#241a00;font-weight:700}
+.bt button[data-v="2"][aria-pressed=true]{background:var(--okb);border-color:var(--okb);color:#04190a;font-weight:700}
+#more{display:block;margin:24px auto;height:48px;padding:0 22px;border:0;border-radius:6px;background:var(--red);color:#fff}
+#none{padding:48px 0;text-align:center;font-size:18px}
+#toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:460px;background:#24151a;color:#fff;border-radius:8px;padding:6px 8px 6px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;z-index:5}#toast button{background:none;border:0;color:#ffb9c6;text-decoration:underline;min-height:44px;padding:0 10px}
+dialog{border:0;border-radius:10px;padding:22px;max-width:420px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}dialog p{margin:0 0 16px;overflow-wrap:anywhere}#ki{display:block;width:100%;height:44px;margin:3px 0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font-size:16px;padding:0 10px}#ke{color:var(--link)}#ke:empty{display:none}#kd .bt{flex-wrap:wrap}
+footer{background:var(--panel);border-top:1px solid var(--line);margin-top:40px;padding-block:20px;font-size:15px;color:var(--soft)}footer p{margin:0 0 8px;max-width:75ch}footer a{color:var(--link)}
+@media(max-width:720px){.it{grid-template-columns:minmax(0,1fr)}.bt button{flex:1}#bar{position:static}}
+</style>
+<div id="bar"><div class="w"><p id="count" role="status"></p><button class="lk" id="all">Marcar lo filtrado</button><button class="lk" id="clr">Quitar filtros</button><button class="lk" id="kb">Conexión</button><button class="lk" id="sv">Guardar copia</button><button class="lk" id="ld">Cargar copia</button><input type="file" id="fi" accept=".json,application/json" hidden></div></div>
+<main class="w"><div id="list"></div><button id="more" hidden>Mostrar más</button><p id="none" hidden></p></main>
+<footer><div class="w"><p>Datos del cliente del juego, parche 7.58 (diciembre de 2026). Los nombres están en inglés, como en el juego. «Expansión» es aquella en la que se añadió el objeto.</p><p>La expansión de logros y títulos es una estimación según su orden en el juego. Al marcar un logro se marca también el título que da, y al revés. No incluye conjuntos de armadura que no sean de reliquia. En las cartas de Triple Triad puede haber más rivales que la dan además del que aparece.</p>
+<p>Tu progreso se guarda en tu base de datos de Cloudflare. Solo se ve y se cambia con tu clave.</p><p>Web de aficionado, sin relación con Square Enix. FINAL FANTASY XIV © SQUARE ENIX.</p>
+<p>Fuentes: <a href="https://github.com/xivapi/ffxiv-datamining">datos del juego</a>, <a href="https://github.com/Critical-Impact/LuminaSupplemental">LuminaSupplemental</a>, <a href="https://github.com/ffxiv-teamcraft/ffxiv-teamcraft">Teamcraft</a>, <a href="https://ffxivcollect.com">FFXIV Collect</a> y <a href="https://ffxiv.consolegameswiki.com">Console Games Wiki</a>.</p></div></footer>
+<div id="toast" hidden><span></span><button>Deshacer</button></div>
+<dialog id="dlg"><p id="dt"></p><div class="bt"><button data-d="2">Conseguido</button><button data-d="0">Sin tocar</button><button data-d="x">Cancelar</button></div></dialog>
+<dialog id="kd"><p id="kt"></p><label id="kl">Clave o enlace de conexión<input type="text" id="ki" autocomplete="off" spellcheck="false"></label><p id="ke" role="alert"></p><div class="bt" id="kbt"></div></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const T={mount:['Monturas','<path d="M8 34c0-9 3-14 9-16l3-10 4 5c6 1 9 5 10 9l-5 2-6-2c0 5 3 7 3 12"/><circle cx="25" cy="17" r="1"/>'],minion:['Minions','<circle cx="20" cy="23" r="10"/><path d="M12 16 9 8l8 5M28 16l3-8-8 5M20 13V6"/><circle cx="20" cy="4.500" r="2"/><path d="M16 22v1M24 22v1M17 28q3 2 6 0"/>'],orch:['Partituras','<path d="M15 30V9l16-3v21"/><circle cx="11" cy="30" r="4"/><circle cx="27" cy="27" r="4"/>'],emote:['Emotes','<circle cx="20" cy="20" r="14"/><path d="M15 15v3M25 15v3M13 24q7 8 14 0"/>'],hair:['Peinados','<path d="M9 32C6 14 12 6 20 6s14 8 11 26M13 20c5 0 9-3 11-7 1 4 2 6 4 7"/>'],barding:['Bardas','<path d="M7 13q13 7 26 0l-3 18q-10 5-20 0zM20 17v17M7 13l3-5M33 13l-3-5"/>'],fashion:['Accesorios','<path d="M4 20a16 14 0 0 1 32 0zM20 6v26q0 4 4 4t4-4"/>'],face:['Gafas','<circle cx="12" cy="22" r="7"/><circle cx="28" cy="22" r="7"/><path d="M19 21h2M5 20l3-9M35 20l-3-9"/>'],card:['Cartas','<rect x="6" y="8" width="17" height="25" rx="2"/><path d="m24 9 9 3-7 22-5-1M14.500 15l4 6-4 6-4-6z"/>'],frame:['Retratos','<rect x="7" y="5" width="26" height="30" rx="2"/><circle cx="20" cy="16" r="5"/><path d="M11 31q1-8 9-8t9 8"/>'],blu:['Hechizos BLU','<path d="M20 5q12 14 9 21a10 10 0 0 1-18 0Q8 19 20 5zM20 31q-5-1-5-6"/>'],ach:['Logros','<path d="M12 6h16v9a8 8 0 0 1-16 0zM12 9H6q0 8 7 9M28 9h6q0 8-7 9M20 23v7M13 34h14l-2-4H15z"/>'],tit:['Títulos','<path d="M6 10h28v14H6zM6 24l-2 8 8-3M34 24l2 8-8-3M13 17h14"/>'],rel:['Reliquias','<path d="M33 6 17 22M33 6l-2 7-11 12M33 6l-7 2-12 11M10 17l13 13M15 25l-8 8"/>']};
+const X={2:'A Realm Reborn',3:'Heavensward',4:'Stormblood',5:'Shadowbringers',6:'Endwalker',7:'Dawntrail'};
+const U={mount:'mounts',minion:'minions',orch:'orchestrions',emote:'emotes',barding:'bardings',fashion:'fashions',card:'triad/cards',blu:'spells',hair:0,face:0,frame:0,ach:'achievements',tit:'achievements'};
+const J=[['Tanques',{PLD:'Paladin',WAR:'Warrior',DRK:'Dark Knight',GNB:'Gunbreaker'}],['Sanadores',{WHM:'White Mage',SCH:'Scholar',AST:'Astrologian',SGE:'Sage'}],['Cuerpo a cuerpo',{MNK:'Monk',DRG:'Dragoon',NIN:'Ninja',SAM:'Samurai',RPR:'Reaper',VPR:'Viper'}],['A distancia',{BRD:'Bard',MCH:'Machinist',DNC:'Dancer'}],['Magos',{BLM:'Black Mage',SMN:'Summoner',RDM:'Red Mage',PCT:'Pictomancer',BLU:'Blue Mage'}],['Artesanos',{CRP:'Carpenter',BSM:'Blacksmith',ARM:'Armorer',GSM:'Goldsmith',LTW:'Leatherworker',WVR:'Weaver',ALC:'Alchemist',CUL:'Culinarian'}],['Recolectores',{MIN:'Miner',BTN:'Botanist',FSH:'Fisher'}]],JN=Object.assign({},...J.map(x=>x[1])),NJ='Sin profesión';
+const SN=['Sin tocar','Buscando','Conseguido'];
+let D=[],S={},F={t:'',x:'',lim:150},view=[],K=Object.keys(T);
+const key=o=>o.t+'.'+o.i,st=o=>S[o.t]?.[o.i]||0,fmt=n=>n.toLocaleString('es-ES',{useGrouping:'always'});
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+/* guardado: un documento por tipo, solo se envían los cambios */
+let base=null,ready={},queue={},busy={},mode='';
+const say=t=>$('save').textContent=t;
+const pend=()=>Object.values(queue).some(q=>Object.keys(q).length)||Object.values(busy).some(Boolean);
+async function flush(t){
+  if(!base||!ready[t]||busy[t]||!queue[t]||!Object.keys(queue[t]).length)return;
+  const m=queue[t];queue[t]={};busy[t]=m;say('Guardando…');
+  try{const d=base.doc(t);if(ready[t]==='new'){await d.set({m});ready[t]='ok'}else await d.update({m});busy[t]=0;if(!pend())say('Conectado. Todo guardado')}
+  catch(e){queue[t]={...m,...queue[t]};busy[t]=0;say('No se ha podido guardar. Se reintentará en unos segundos.');setTimeout(()=>flush(t),6000);return}
+  flush(t);
+}
+let tm={};
+function put(list,v){for(const o of list){(S[o.t]??={})[o.i]=v;if(mode==='db')(queue[o.t]??={})[o.i]=v}
+  if(mode==='db')for(const t of new Set(list.map(o=>o.t))){clearTimeout(tm[t]);tm[t]=setTimeout(()=>flush(t),500)}}
+/* nube: la API de _worker.js. La clave va en el enlace (#k=...) y se guarda en este navegador */
+let clave='',rev=0,TX=0;
+const limpia=c=>c.toUpperCase().replace(/^.*#K=/,'').replace(/[^A-Z0-9]/g,''),ver=c=>c.match(/.{1,4}/g).join('-');
+async function api(r,cuerpo,c=clave){const x=await fetch('/api/'+r,{method:cuerpo?'POST':'GET',cache:'no-store',headers:{...(c?{authorization:'Bearer '+c}:{}),...(cuerpo?{'content-type':'application/json'}:{})},body:cuerpo?JSON.stringify(cuerpo):undefined});
+  const j=await x.json().catch(()=>({e:'error'}));if(!x.ok)throw Object.assign(Error(j.e),{e:j.e});return j}
+const enlace=()=>location.origin+'/#k='+clave;
+function dlg(t,campo,bot){return new Promise(ok=>{const d=$('kd');$('kt').textContent=t;$('ke').textContent='';$('kl').hidden=!campo;$('ki').value='';
+  $('kbt').innerHTML=bot.map((b,i)=>`<button data-i="${i}">${esc(b[0])}</button>`).join('');
+  $('kbt').onclick=async e=>{const i=e.target.dataset?.i;if(i==null)return;const s=await bot[i][1]();if(s!==false){d.close();ok(s)}};
+  $('ki').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('kbt').firstElementChild.click()}};
+  d.oncancel=()=>ok(null);if(!d.open)d.showModal()})}
+const usar=c=>{clave=c;LS.set('ffxiv-col-k',c)};
+const copiar=async()=>{try{await navigator.clipboard.writeText(enlace());$('ke').textContent='Enlace copiado.'}catch{$('ke').textContent=enlace()}return false};
+const probar=async()=>{const c=limpia($('ki').value);try{const j=await api('marcas?desde=0',null,c);usar(c);return j}catch(e){$('ke').textContent=e.e==='clave_mala'?'Esa clave no es correcta.':'No se ha podido comprobar. Inténtalo otra vez.';return false}};
+async function entrar(){
+  const k=location.hash.match(/#k=([\w-]+)/i);if(k){usar(limpia(k[1]));history.replaceState(null,'',location.pathname)}else clave=LS.get('ffxiv-col-k')||'';
+  try{return await api('marcas?desde=0')}catch(e){
+    if(e.e==='sin_db'){say('Falta conectar la base de datos: en Cloudflare, este Worker necesita un enlace D1 con el nombre DB.');return null}
+    if(e.e==='sin_clave')return dlg('Es la primera vez que se abre esta web. Crea tu clave: sin ella nadie podrá ver ni cambiar tu progreso.',0,[['Crear clave',async()=>{try{usar((await api('crear',{})).clave)}catch{$('ke').textContent='No se ha podido crear. Recarga la página.';return false}
+      await dlg('Clave creada: '+ver(clave)+'. Guarda este enlace: sirve para conectar el plugin y para abrir la web en otros dispositivos. No lo compartas.',0,[['Copiar enlace',copiar],['Listo',()=>1]]);return api('marcas?desde=0')}]]);
+    if(e.e==='clave_mala')return dlg('Escribe tu clave o pega tu enlace de conexión para ver tu progreso.',1,[['Entrar',probar],['Ahora no',()=>null]]);
+    say('No se puede leer tu progreso. Recarga la página.');return null}
+}
+$('kb').onclick=async()=>{if(!clave||mode!=='db'){location.reload();return}
+  await dlg('Tu clave es '+ver(clave)+'. Pega el enlace en el plugin (/coleccion) o ábrelo en otro dispositivo. No lo compartas.',0,[['Copiar enlace',copiar],['Olvidar aquí',()=>{LS.set('ffxiv-col-k','');location.reload();return false}],['Cerrar',()=>1]])};
+function meter(j){rev=j.rev;const n=[];for(const[t,i,v,o]of j.m){if(!T[t]||queue[t]?.[i]!=null||busy[t]?.[i]!=null)continue;const s=S[t]??={};if((s[i]||0)!==v){s[i]=v;n.push([t,i,v,o])}}return n}
+async function mirar(){
+  if(document.hidden||TX)return;TX=1;
+  try{const n=meter(await api('marcas?desde='+rev));if(!pend())say('Conectado. Todo guardado');
+    if(n.length){run(1);const g=n.filter(x=>x[2]===2&&x[3]==='p').map(([t,i])=>D.find(o=>o.t===t&&o.i===i)).filter(Boolean);
+      if(g.length)toast(g.length===1?`Nuevo desde el juego: ${g[0].n}`:`${fmt(g.length)} nuevos desde el juego`,g.map(o=>[o,0]))}}
+  catch(e){say(e.e==='clave_mala'?'La clave ya no es válida. Pulsa «Conexión».':'Sin conexión. Se reintenta solo.')}
+  TX=0}
+async function store(){
+  const j=await entrar();if(!j){mode='ls';S={};if(/Leyendo/.test($('save').textContent))say('Sin conectar: lo que marques ahora no se guardará. Pulsa «Conexión».');return}
+  mode='db';meter(j);for(const t of K)ready[t]='ok';
+  base={doc:t=>({update:d=>api('marcas',{m:{[t]:d.m}})})};
+  say('Conectado. Todo guardado');setInterval(mirar,6000);document.addEventListener('visibilitychange',mirar);
+}
+/* filtros */
+const amount=o=>{let a=Infinity;for(const s of o.s)if(s.m&&(!$('cur').value||s.g===$('cur').value)&&(!$('cur2').value||s.m.some(m=>m[0]===$('cur2').value)))a=Math.min(a,s.m[0][1]);return a};
+const pn=o=>parseFloat(o.p);
+function filt(){
+  const q=norm($('q').value.trim()).split(/\s+/).filter(Boolean),c=$('cont').value,g=$('cur').value,m=$('cur2').value,e=$('st').value,a=$('av').value,u=$('cat').value,jo=$('job').value;
+  return D.filter(o=>{const v=st(o),now=o.s.length&&o.s.some(s=>!s.l);
+    return(!F.t||o.t===F.t)&&(!F.x||o.x==F.x)&&(!u||o.u===u)&&(!jo||o.j?.includes(jo))&&(!e||(e==='n'?v!=2:v==e))&&(!a||(a==='1'?now:!now))&&(!(c||g||m)||o.s.some(s=>(!c||s.c===c)&&(!g||s.g===g)&&(!m||s.m?.some(z=>z[0]===m))))&&q.every(w=>o.z.includes(w))});
+}
+function heads(){
+  let n=0;const cnt={};for(const o of D){const c=cnt[o.t]??=[0,0];c[1]++;if(st(o)==2){c[0]++;n++}}cnt['']=[n,D.length];
+  $('total').innerHTML=`<b>${fmt(n)}</b> de ${fmt(D.length)} conseguidos`;
+  for(const b of $('types').children){const c=cnt[b.dataset.t]||[0,1];b.querySelector('i').style.height=c[0]/c[1]*100+'%';b.querySelector('b').textContent=fmt(c[0]);b.querySelector('small').textContent='de '+fmt(c[1]);b.setAttribute('aria-pressed',F.t===b.dataset.t)}
+  for(const b of $('exp').children)b.setAttribute('aria-pressed',F.x==b.dataset.x);
+}
+const src=s=>{const w=[s.c+(s.t?': '+s.t:'')];const p=s.m?s.m.map(m=>fmt(m[1])+' '+m[0]).join(' + '):'';
+  return `<li>${p?`<b>${esc(p)}</b>${s.c==='Compra a NPC'?'':' · '+esc(w[0])}`:esc(w[0])}${s.n?` <em>(${esc(s.n)})</em>`:''}${s.q?` <em>Requiere: ${esc(s.q)}</em>`:''}${s.l?' <em>· limitado</em>':''}</li>`};
+const item=o=>{const v=st(o),a=o.s,h=U[o.t]?`https://ffxivcollect.com/${U[o.t]}/${o.t==='tit'?o.a[0]:o.i}`:'https://ffxiv.consolegameswiki.com/mediawiki/index.php?search='+encodeURIComponent(o.n);
+  const g=$('grp').value,l=a.map(src),big=l.length>4;
+  return `<li class="it" data-k="${o.t}.${o.i}" data-s="${v}"><div><h3>${o.t==='orch'&&o.k?`<span class="nu">${o.k}</span>`:''}<a href="${esc(h)}" target="_blank" rel="noopener">${esc(o.n)}</a></h3><p>${g==='t'||F.t?'':T[o.t][0]+' · '}${o.k&&o.t!=='orch'?'n.º '+o.k+' · ':''}${esc(X[o.x])}${o.y?'':' '+esc(o.p)}${o.pt?` · ${o.pt} puntos`:''}</p>${o.u&&g!=='u'?`<p>${esc(o.u)}</p>`:''}${o.r?`<p>${esc(o.r)}</p>`:''}</div><div class="so">${a.length?`<ul>${l.slice(0,big?3:4).join('')}</ul>${big?`<details><summary>${l.length-3} formas más</summary><ul>${l.slice(3).join('')}</ul></details>`:''}`:'<em>Origen sin confirmar</em>'}</div><div class="bt"><button data-v="1" aria-pressed="${v==1}">Buscando</button><button data-v="2" aria-pressed="${v==2}">Conseguido</button></div></li>`};
+let G=[],UO=[],A={},Z={};const DG={ach:'u',tit:'u',rel:'j',orch:'u'};
+/* agrupación y orden propios de algunos tipos; al salir vuelven los que había */
+function adapt(){const g=$('grp'),d=$('ord'),w=DG[F.t];
+  if(F.pg!=null){g.value=F.pg;F.pg=null}if(F.po!=null){d.value=F.po;F.po=null}
+  if(!w&&F.t&&g.value==='u'||g.value==='j'&&F.t!=='rel')g.value='g';
+  if(w&&(g.value==='g'||F.t==='orch')&&g.value!==w){F.pg=g.value;g.value=w}
+  if(F.t==='orch'&&d.value!=='k'){F.po=d.value;d.value='k'}}
+function cats(){const s=new Set();if(F.t)for(const o of D)if(o.t===F.t&&o.u)s.add(o.u);opts('cat',s,'Todas',F.t==='orch');$('lcat').hidden=!s.size;$('ljob').hidden=F.t!=='rel';if(F.t!=='rel')$('job').value=''}
+/* logro y título van juntos: devuelve [objeto, estado anterior, estado nuevo] */
+function mark(list,v){const m=new Map(),add=(o,n)=>{if(!m.has(o)&&st(o)!==n)m.set(o,[o,st(o),n])},nv=o=>m.has(o)?m.get(o)[2]:st(o);
+  for(const o of list)add(o,v);
+  for(const o of list){if(o.t==='tit'&&o.a.length===1&&A[o.a[0]])add(A[o.a[0]],v);
+    if(o.t==='ach')for(const t of Z[o.i]||[])if(v===2||!t.a.some(i=>nv(A[i])===2))add(t,v)}
+  const l=[...m.values()];put(l.map(x=>x[0]),v);return l}
+function run(keep){
+  F.on=1;view=filt();const o=$('ord').value,by=(a,b)=>o==='k'?a.d-b.d:o==='n'?a.n.localeCompare(b.n):o==='p'?pn(a)-pn(b)||a.d-b.d:o==='P'?pn(b)-pn(a)||a.d-b.d:o==='a'?amount(a)-amount(b)||a.d-b.d:(amount(b)===Infinity?-1:amount(b))-(amount(a)===Infinity?-1:amount(a))||a.d-b.d;
+  view.sort(by);const g=$('grp').value,m=new Map(),add=(k,o)=>{m.has(k)||m.set(k,[]);m.get(k).push(o)};
+  const c=$('cont').value,cu=$('cur').value;
+  for(const o of view){if(!g)add('',o);else if(g==='t')add(T[o.t][0],o);else if(g==='x')add(X[o.x],o);else if(g==='u')add(o.u||T[o.t][0],o);else if(g==='j')for(const x of $('job').value?[$('job').value]:o.j||[''])add(JN[x]||NJ,o);
+    else{let k=new Set(o.s.filter(s=>g==='c'?!c||s.c===c:s.g&&(!cu||s.g===cu)).map(s=>s[g]));if(!k.size)k=[g==='c'?'Origen sin confirmar':'Sin moneda (drop, quest, logro…)'];for(const x of k)add(x,o)}}
+  G=[...m];const ix=g==='t'?K.map(k=>T[k][0]):g==='x'?Object.values(X):g==='u'?UO:g==='j'?[...Object.values(JN),NJ]:null;
+  G.sort((a,b)=>ix?ix.indexOf(a[0])-ix.indexOf(b[0]):(/^Sin moneda|^Origen sin/.test(a[0])-/^Sin moneda|^Origen sin/.test(b[0]))||a[0].localeCompare(b[0],'es'));
+  if(!keep)F.lim=150;heads();paint();
+  LS.set('ffxiv-col-f',Object.fromEntries([...['q','grp','ord','cont','cur','cur2','cat','job','st','av'].map(i=>[i,$(i).value]),['t',F.t],['x',F.x],['v',3],['pg',F.pg??null],['po',F.po??null]]));
+}
+function paint(){
+  let n=F.lim,h='',tot=0;const open=new Set([...document.querySelectorAll('.it details[open]')].map(e=>e.closest('.it').dataset.k));
+  for(const[k,l]of G){tot+=l.length;if(n<=0)continue;const p=l.slice(0,n);n-=p.length;h+=(k?`<h2>${esc(k)} <small>${fmt(l.filter(o=>st(o)==2).length)} de ${fmt(l.length)}</small></h2>`:'')+`<ul>${p.map(item).join('')}</ul>`}
+  $('list').innerHTML=h;for(const k of open){const d=document.querySelector(`.it[data-k="${k}"] details`);if(d)d.open=true}
+  $('more').hidden=tot<=F.lim;$('none').hidden=!!view.length;$('none').textContent='Nada coincide con estos filtros. Quita alguno para ver más.';
+  $('count').textContent=`${fmt(view.length)} ${view.length===1?'resultado':'resultados'}, ${fmt(view.filter(o=>st(o)==2).length)} conseguidos`;
+}
+let last=null,tt;
+function toast(t,u){last=u;$('toast').firstElementChild.textContent=t;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,9000)}
+function curs2(){const g=$('cur').value,s=new Set();for(const o of D)for(const x of o.s)if(x.m&&(!g||x.g===g))x.m.forEach(m=>s.add(m[0]));opts('cur2',s,'Todas')}
+function opts(i,s,all,raw){const v=$(i).value;$(i).innerHTML=`<option value="">${all}</option>`+(raw?[...s]:[...s].sort((a,b)=>a.localeCompare(b,'es'))).map(x=>`<option>${esc(x)}</option>`).join('');$(i).value=v;if($(i).selectedIndex<0)$(i).value=''}
+$('job').innerHTML='<option value="">Todas</option>'+J.map(([n,l])=>`<optgroup label="${n}">${Object.entries(l).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</optgroup>`).join('');
+$('types').innerHTML=[['',['Todo','<path d="M6 8h28v26H6zM6 16h28M15 8v26M25 8v26"/>']],...Object.entries(T)].map(([k,v])=>`<button data-t="${k}"><i></i><svg viewBox="0 0 40 40" aria-hidden="true">${v[1]}</svg><span>${v[0]}</span><b></b><small></small></button>`).join('');
+$('exp').innerHTML=[['','Todas las expansiones'],...Object.entries(X)].map(([k,v])=>`<button class="chip" data-x="${k}">${v}</button>`).join('');
+$('types').onclick=e=>{const b=e.target.closest('button');if(b&&D.length){F.t=F.t===b.dataset.t?'':b.dataset.t;cats();adapt();run()}};
+$('exp').onclick=e=>{const b=e.target.closest('button');if(b&&D.length){F.x=F.x===b.dataset.x?'':b.dataset.x;run()}};
+let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(run,180)};
+for(const i of['cont','cur2','cat','job','st','av'])$(i).onchange=()=>run();
+$('grp').onchange=()=>{F.pg=null;run()};$('ord').onchange=()=>{F.po=null;run()};
+$('cur').onchange=()=>{curs2();run()};
+$('more').onclick=()=>{F.lim+=200;paint()};
+$('clr').onclick=()=>{for(const i of['q','cont','cur','cur2','st','av'])$(i).value='';F.t=F.x='';curs2();cats();adapt();run()};
+$('list').onclick=e=>{const b=e.target.closest('.bt button');if(!b)return;const k=b.closest('.it').dataset.k,o=D.find(o=>key(o)===k),v=st(o),n=v==b.dataset.v?0:+b.dataset.v;
+  const ch=mark([o],n);for(const[c]of ch)for(const r of document.querySelectorAll(`.it[data-k="${key(c)}"]`)){r.dataset.s=n;for(const x of r.querySelectorAll('.bt button'))x.setAttribute('aria-pressed',x.dataset.v==n)}
+  heads();[...document.querySelectorAll('h2 small')].forEach((s,i)=>{const l=G[i][1];s.textContent=`${fmt(l.filter(o=>st(o)==2).length)} de ${fmt(l.length)}`});
+  $('count').textContent=`${fmt(view.length)} ${view.length===1?'resultado':'resultados'}, ${fmt(view.filter(o=>st(o)==2).length)} conseguidos`;
+  toast(`${o.n}: ${SN[n].toLowerCase()}${ch.length>1?(o.t==='ach'?', y su título':', y su logro'):''}`,ch)};
+$('all').onclick=()=>{if(!view.length)return;$('dt').textContent=`Se cambiará el estado de los ${fmt(view.length)} coleccionables que cumplen los filtros actuales. ¿Cómo los marco?`;$('dlg').showModal()};
+$('dlg').onclick=e=>{const d=e.target.dataset?.d;if(!d)return;$('dlg').close();if(d==='x')return;const u=mark(view,+d);run(1);toast(`${fmt(u.length)} cambiados a ${SN[d].toLowerCase()}`,u)};
+$('sv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({ffxivcol:1,m:S})],{type:'application/json'}));a.download='progreso-ffxiv.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('ld').onclick=()=>$('fi').click();
+$('fi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const j=JSON.parse(await f.text());if(!j.ffxivcol||!j.m)throw 0;const u=[];
+    for(const o of D){const v=j.m[o.t]?.[o.i];if((v===0||v===1||v===2)&&st(o)!==v)u.push([o,st(o),v])}
+    for(const v of[0,1,2]){const l=u.filter(x=>x[2]===v).map(x=>x[0]);if(l.length)put(l,v)}
+    run(1);toast(`Copia cargada: ${fmt(u.length)} cambios`,u)}
+  catch{toast('Ese archivo no es una copia de esta web',[])}};
+$('toast').lastElementChild.onclick=()=>{for(const v of[0,1,2]){const l=last.filter(x=>x[1]==v).map(x=>x[0]);if(l.length)put(l,v)}$('toast').hidden=true;run(1)};
+(async()=>{
+  try{D=(await Promise.all(['coleccion','reliquias','logros'].map(async f=>{const r=await fetch(f+'.json');if(!r.ok)throw 0;return r.json()}))).flat()}catch{say('No se ha podido cargar la lista. Recarga la página.');return}
+  D.forEach((o,d)=>{o.d=d;o.x=+o.p[0];if(o.t==='ach')A[o.i]=o;o.z=norm(o.n+' '+T[o.t][0]+' '+(o.u||'')+' '+(o.r||'')+' '+o.s.map(s=>[s.c,s.t,s.n,s.q,s.g,...(s.m||[]).map(m=>m[0])].join(' ')).join(' '))});
+  for(const o of D)if(o.t==='tit')for(const i of o.a)(Z[i]??=[]).push(o);
+  UO=[...new Set(D.map(o=>o.u||T[o.t][0]))];
+  opts('cont',new Set(D.flatMap(o=>o.s.map(s=>s.c))),'Todos');opts('cur',new Set(D.flatMap(o=>o.s.map(s=>s.g).filter(Boolean))),'Todas');curs2();
+  const f=LS.get('ffxiv-col-f');if(f){for(const i of['q','grp','ord','cont','cur','st','av'])if(f[i]!=null){$(i).value=f[i];if($(i).selectedIndex===-1)$(i).selectedIndex=0}curs2();$('cur2').value=f.cur2||'';if($('cur2').selectedIndex<0)$('cur2').value='';F.t=T[f.t]?f.t:'';F.x=X[f.x]?f.x:'';F.pg=f.pg??null;F.po=f.po??null;cats();if(F.t==='orch'&&!(f.v>2))adapt();if(F.t==='rel'){if(!f.v&&$('grp').value==='u')$('grp').value='j';$('job').value=f.job||''}$('cat').value=f.cat||'';if($('cat').selectedIndex<0)$('cat').value=''}else F.t='mount';
+  if(!f)cats();
+  run();$('save').textContent='Leyendo tu progreso…';await store();run(1);
+})();
+}
+</script></body></html>

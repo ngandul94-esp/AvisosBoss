@@ -18,7 +18,7 @@ public sealed class Web : IDisposable
 {
     private readonly HttpClient http = new(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(25) };
 
-    /// <summary>Separa un enlace de conexión (https://mi-web.pages.dev/#k=CLAVE) en dirección y clave.</summary>
+    /// <summary>Separa un enlace de conexión (https://mi-web.workers.dev/#k=CLAVE) en dirección y clave.</summary>
     public static bool TryParseLink(string text, out string url, out string key)
     {
         url = key = string.Empty;

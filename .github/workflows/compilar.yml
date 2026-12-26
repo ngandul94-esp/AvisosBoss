@@ -4,7 +4,7 @@ name: Compilar
 on:
   push:
     branches: [main]
-    paths-ignore: ["pluginmaster.json", "**.md"]
+    paths-ignore: ["pluginmaster.json", "**.md", "web-coleccionables/**"]
   pull_request:
   workflow_dispatch:
 
