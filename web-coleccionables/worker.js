@@ -8,10 +8,13 @@ async function preparar(db) {
   if (lista) return;
   await db.batch([
     db.prepare('CREATE TABLE IF NOT EXISTS conf(k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID'),
-    db.prepare("CREATE TABLE IF NOT EXISTS marca(t TEXT, i INTEGER, v INTEGER, o TEXT, rev INTEGER, PRIMARY KEY(t,i)) WITHOUT ROWID"),
+    db.prepare("CREATE TABLE IF NOT EXISTS marca(t TEXT, i INTEGER, v INTEGER, o TEXT, rev INTEGER, f INTEGER, PRIMARY KEY(t,i)) WITHOUT ROWID"),
     db.prepare('CREATE INDEX IF NOT EXISTS marca_rev ON marca(rev)'),
     db.prepare("INSERT OR IGNORE INTO conf VALUES('rev','0')"),
   ]);
+  // Bases creadas antes de guardar la fecha
+  try { await db.prepare('SELECT f FROM marca LIMIT 1').first(); }
+  catch { try { await db.prepare('ALTER TABLE marca ADD COLUMN f INTEGER').run(); } catch (e) { if (!/duplicate/i.test(String(e))) throw e; } }
   lista = true;
 }
 function filas(m, soloAnadir) {
@@ -46,9 +49,9 @@ async function api(req, env, ruta) {
     const desde = Number(new URL(req.url).searchParams.get('desde')) || 0;
     const [a, b] = await db.batch([
       db.prepare("SELECT v FROM conf WHERE k='rev'"),
-      db.prepare('SELECT t,i,v,o FROM marca WHERE rev>?').bind(desde),
+      db.prepare('SELECT t,i,v,o,f,rev FROM marca WHERE rev>?').bind(desde),
     ]);
-    return json({ rev: Number(a.results[0].v), m: b.results.map(x => [x.t, x.i, x.v, x.o]) });
+    return json({ rev: Number(a.results[0].v), m: b.results.map(x => [x.t, x.i, x.v, x.o, x.f, x.rev]) });
   }
   if ((ruta === 'marcas' || ruta === 'plugin') && req.method === 'POST') {
     const p = ruta === 'plugin';
@@ -56,10 +59,12 @@ async function api(req, env, ruta) {
     try { f = filas((await req.json()).m, p); } catch {}
     if (!f) return json({ e: 'datos_malos' }, 400);
     if (!f.length) return json({ ok: 1, nuevas: 0 });
+    // Los envíos grandes (primera vez, copias) no dicen cuándo se consiguió cada cosa
+    const ahora = f.length > 30 ? null : Math.floor(Date.now() / 1000);
     const s = [db.prepare("UPDATE conf SET v=v+1 WHERE k='rev'")];
     for (let k = 0; k < f.length; k += 2000) s.push(db.prepare(
-      `INSERT INTO marca(t,i,v,o,rev) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),?2,(SELECT CAST(v AS INTEGER) FROM conf WHERE k='rev') FROM json_each(?1) WHERE true
-       ON CONFLICT(t,i) DO UPDATE SET v=excluded.v,o=excluded.o,rev=excluded.rev WHERE marca.v<>excluded.v`).bind(JSON.stringify(f.slice(k, k + 2000)), p ? 'p' : 'w'));
+      `INSERT INTO marca(t,i,v,o,rev,f) SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]'),json_extract(value,'$[2]'),?2,(SELECT CAST(v AS INTEGER) FROM conf WHERE k='rev'),?3 FROM json_each(?1) WHERE true
+       ON CONFLICT(t,i) DO UPDATE SET v=excluded.v,o=excluded.o,rev=excluded.rev,f=excluded.f WHERE marca.v<>excluded.v`).bind(JSON.stringify(f.slice(k, k + 2000)), p ? 'p' : 'w', ahora));
     await db.batch(s);
     return json({ ok: 1, nuevas: f.length });
   }

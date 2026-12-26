@@ -1,0 +1,41 @@
+# Actualiza la lista de la web de coleccionables cuando salen datos nuevos del juego.
+# Los miércoles y sábados mira si las fuentes han cambiado; si no, termina en segundos.
+# Al guardar los cambios, Cloudflare vuelve a desplegar la web solo. Tu progreso no se toca.
+name: Actualizar coleccionables
+
+on:
+  schedule:
+    - cron: "41 9 * * 3,6"
+  workflow_dispatch:
+    inputs:
+      forzar:
+        description: "Regenerar aunque las fuentes no hayan cambiado"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: coleccionables
+
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Regenerar la lista
+        run: web-coleccionables/datos/actualizar.sh ${{ inputs.forzar && '--forzar' || '' }}
+      - name: Guardar si ha cambiado
+        run: |
+          git add web-coleccionables/public web-coleccionables/datos/huella.txt
+          if git diff --cached --quiet; then echo "Nada que guardar."; exit 0; fi
+          patch=$(python3 -c "import json;print(json.load(open('web-coleccionables/public/datos.json'))['parche'])")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Coleccionables: datos del parche $patch"
+          git pull --rebase origin main
+          git push
