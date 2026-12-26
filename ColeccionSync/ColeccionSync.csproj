@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>1.0.0.0</Version>
+    <Author>ngand</Author>
+    <Name>Coleccionables a la web</Name>
+    <InternalName>ColeccionSync</InternalName>
+    <Punchline>Apunta en tu web de coleccionables lo que vas consiguiendo en el juego, sin marcarlo a mano.</Punchline>
+    <Description>Lee qué monturas, minions, partituras, emotes, peinados, bardas, accesorios, gafas, cartas, retratos, hechizos de Blue Mage, logros, títulos y reliquias tienes, y envía lo nuevo a tu propia web de coleccionables (Cloudflare). Solo lee datos del juego: no hace nada por ti ni cambia nada. Solo envía a la dirección que tú pongas.</Description>
+    <Tags>coleccionables;monturas;minions;collection;español;spanish</Tags>
+    <RepoUrl>https://github.com/ngandul94-esp/AvisosBoss</RepoUrl>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+</Project>

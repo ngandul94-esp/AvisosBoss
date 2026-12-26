@@ -6,6 +6,8 @@ Plugin de Dalamud para FFXIV. Cuando un boss empieza a lanzar una habilidad, te 
 - `► Half Full: DERECHA` · `► Sublime (anchos): FUEGO / AGUA` · `► Phantom Rune: DONUT` · `► Wandering Shot: NORTE`
 
 > También está **Medidor de Daño**: una ventana tipo Details en español con el daño, la curación y las muertes de la party o alianza (necesita IINACT). Ver [MedidorDano/README.md](MedidorDano/README.md). Se instala desde la misma dirección de repositorio.
+>
+> Y **Coleccionables a la web**: apunta en tu propia web de coleccionables lo que vas consiguiendo. Ver [ColeccionSync/README.md](ColeccionSync/README.md).
 
 No dibuja zonas ni te dice dónde ponerte: solo avisa. Es **independiente**: no necesita BossMod (aunque puedes usar los dos a la vez).
 
