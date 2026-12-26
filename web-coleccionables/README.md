@@ -8,7 +8,7 @@ Lista de coleccionables con tu progreso guardado en una base de datos D1 de Clou
 3. **Save and Deploy**. La base de datos se crea sola.
 4. Abre la web **enseguida** y pulsa **Crear clave**: la crea el primero que entra.
 
-Cada cambio que se suba a `main` se despliega solo; el progreso no se toca.
+Cada cambio que se suba a `main` se despliega solo (en **Settings → Builds** se ve cada despliegue); el progreso no se toca.
 
 ¿Has perdido la clave? En la consola de la base de datos D1, ejecuta `DELETE FROM conf WHERE k='clave'` y vuelve a abrir la web.
 
